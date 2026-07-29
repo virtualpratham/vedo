@@ -1,0 +1,29 @@
+{
+  "summary": "Backend-only smoke test for Vedo Records. Seeded artist/owner/staff users + sessions in Mongo. Verified 20+ endpoints across auth, studios, projects, role-based access, messaging, deliverable upload/stream (WAV), owner stats, and payments gate. All flows behave as designed including the intentional Razorpay 400 (placeholder mode).",
+  "tested_scope": ["backend", "auth", "integration"],
+  "passed": [
+    "GET /api/ returns app info",
+    "GET /api/studios returns 3 seeded studios (studio-a/b/c)",
+    "GET /api/auth/me with Bearer token returns correct user for artist and owner",
+    "GET /api/auth/me without token returns 401",
+    "GET /api/payments/config returns configured=false with placeholder key_id",
+    "POST /api/payments/{id}/order returns 400 'Razorpay not configured' (expected placeholder behavior)",
+    "POST /api/projects creates project with status=payment_pending and history entry",
+    "GET /api/projects scoping: artist sees own (1), owner sees all, staff sees only assigned (0 before assign, 1 after)",
+    "GET /api/projects/{id} enforces artist ownership (other artist -> 403)",
+    "PATCH /api/users/{id}/role owner-only (owner=200, artist=403)",
+    "PATCH /api/projects/{id}/assign owner-only, sets assigned_staff (artist=403)",
+    "PATCH /api/projects/{id}/status: staff mixing=200, invalid status=400, artist=403; history push verified",
+    "POST /api/messages works for artist and assigned staff; GET /api/messages/{project_id} returns list sorted by created_at",
+    "POST /api/projects/{id}/deliverable rejects .txt (400) and accepts .wav (owner upload OK)",
+    "GET /api/projects/{id}/stream: artist not fully paid -> content-disposition=inline + x-preview-only=true; owner -> attachment with filename; no auth -> 401",
+    "GET /api/stats/owner: owner returns full stats object (total_projects, active_projects, delivered_projects, total_artists, total_staff, revenue_inr); artist -> 403",
+    "Owner auto-assignment: user with email virtualpratham@gmail.com carries role=owner correctly"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "not tested (skipped per request)"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Razorpay endpoints not exercised beyond the placeholder gate (by design). Google OAuth /api/auth/session not exercised end-to-end; sessions inserted via mongosh. Deliverable stored via Emergent object storage and streamed back successfully (1644 bytes)."
+}

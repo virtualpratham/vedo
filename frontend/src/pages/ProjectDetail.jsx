@@ -1,0 +1,297 @@
+import React, { useEffect, useState, useRef } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api, API } from "../lib/api";
+import { useAuth } from "../lib/AuthContext";
+import DashboardShell from "./DashboardShell";
+import { STATUS_LABEL, STATUS_COLOR, STATUS_ORDER } from "../lib/status";
+import { ArrowLeft, UploadSimple, PaperPlaneTilt, CheckCircle, Waveform, LockKey } from "@phosphor-icons/react";
+import { toast } from "sonner";
+
+export default function ProjectDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [msg, setMsg] = useState("");
+
+  const { data: p } = useQuery({ queryKey: ["proj", id], queryFn: async () => (await api.get(`/projects/${id}`)).data });
+  const { data: messages = [] } = useQuery({ queryKey: ["msgs", id], queryFn: async () => (await api.get(`/messages/${id}`)).data, refetchInterval: 5000 });
+  const { data: users = [] } = useQuery({
+    queryKey: ["staff-list"], enabled: user?.role === "owner",
+    queryFn: async () => (await api.get("/users?role=staff")).data,
+  });
+
+  const sendMsg = useMutation({
+    mutationFn: async () => api.post("/messages", { project_id: id, text: msg }),
+    onSuccess: () => { setMsg(""); qc.invalidateQueries({ queryKey: ["msgs", id] }); },
+  });
+  const updateStatus = useMutation({
+    mutationFn: async (status) => api.patch(`/projects/${id}/status`, { status }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["proj", id] }); toast.success("Status updated"); },
+  });
+  const assignStaff = useMutation({
+    mutationFn: async (uid) => api.patch(`/projects/${id}/assign`, { staff_user_id: uid }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["proj", id] }); toast.success("Staff assigned"); },
+  });
+
+  if (!p) return <DashboardShell><div className="p-12 text-zinc-400">Loading…</div></DashboardShell>;
+
+  const totalRs = (p.quoted_amount_paise || 0) / 100;
+  const paidRs = (p.paid_paise || 0) / 100;
+  const fullyPaid = paidRs >= totalRs;
+  const halfPaid = paidRs >= totalRs / 2;
+
+  return (
+    <DashboardShell>
+      <div className="p-6 lg:p-12 max-w-6xl">
+        <button onClick={() => navigate("/dashboard")} className="text-zinc-400 hover:text-white flex items-center gap-2 mb-6 text-sm">
+          <ArrowLeft size={16} /> Back
+        </button>
+
+        <header className="mb-8">
+          <div className="flex items-center gap-3 mb-3">
+            <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded ${STATUS_COLOR[p.status]}`}>{STATUS_LABEL[p.status]}</span>
+            <span className="text-xs text-zinc-500 font-mono-jb uppercase">{p.service}</span>
+          </div>
+          <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">{p.title}</h1>
+          <div className="text-zinc-500 mt-2">{p.artist_name} · {p.genre || "—"} · {p.artist_email}</div>
+        </header>
+
+        {/* Status timeline */}
+        <div className="mb-10 border border-white/10 rounded-lg p-6 bg-[#0F0F14] overflow-x-auto">
+          <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-4">Progress</div>
+          <div className="flex gap-2 items-center min-w-max">
+            {STATUS_ORDER.map((s, i) => {
+              const currentIdx = STATUS_ORDER.indexOf(p.status);
+              const done = i <= currentIdx;
+              return (
+                <React.Fragment key={s}>
+                  <div className={`flex flex-col items-center gap-2 min-w-[80px] ${done ? "" : "opacity-30"}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${done ? "bg-[#E11D48]" : "bg-white/10"}`}>
+                      {done && <CheckCircle weight="fill" size={16} className="text-white" />}
+                    </div>
+                    <div className="text-[10px] text-center uppercase tracking-widest text-zinc-400">{STATUS_LABEL[s]}</div>
+                  </div>
+                  {i < STATUS_ORDER.length - 1 && <div className={`h-px flex-1 min-w-[20px] ${i < currentIdx ? "bg-[#E11D48]" : "bg-white/10"}`} />}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            {/* Payment card */}
+            <PaymentCard project={p} user={user} halfPaid={halfPaid} fullyPaid={fullyPaid} onPaid={() => qc.invalidateQueries({ queryKey: ["proj", id] })} />
+
+            {/* Deliverable */}
+            <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-display font-bold text-lg">Deliverable</h3>
+                {(user.role === "owner" || (user.role === "staff" && p.assigned_staff === user.user_id)) && (
+                  <UploadBtn projectId={id} onDone={() => qc.invalidateQueries({ queryKey: ["proj", id] })} />
+                )}
+              </div>
+              {p.deliverable_path ? (
+                <AudioPreview projectId={id} filename={p.deliverable_filename} artistBlocked={user.role === "artist" && !fullyPaid} />
+              ) : (
+                <p className="text-sm text-zinc-500">No deliverable uploaded yet.</p>
+              )}
+            </div>
+
+            {/* Messages */}
+            <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
+              <h3 className="font-display font-bold text-lg mb-4">Messages</h3>
+              <div className="space-y-3 max-h-80 overflow-y-auto mb-4">
+                {messages.length === 0 && <p className="text-sm text-zinc-500">No messages yet.</p>}
+                {messages.map((m) => (
+                  <div key={m.message_id} className={`flex ${m.user_id === user.user_id ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[80%] px-4 py-2 rounded-lg ${m.user_id === user.user_id ? "bg-[#E11D48] text-white" : "bg-white/5 text-zinc-200"}`}>
+                      <div className="text-[10px] uppercase tracking-widest opacity-70 mb-1">{m.user_name} · {m.role}</div>
+                      <div className="text-sm">{m.text}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input data-testid="msg-input" value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => e.key === "Enter" && msg.trim() && sendMsg.mutate()} placeholder="Type a message…" className="flex-1 bg-[#05050A] border border-white/10 rounded-md px-4 py-2 focus:border-[#E11D48] focus:outline-none text-sm" />
+                <button data-testid="msg-send" onClick={() => msg.trim() && sendMsg.mutate()} className="bg-[#E11D48] hover:bg-[#F43F5E] px-4 rounded-md">
+                  <PaperPlaneTilt weight="fill" size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
+              <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Amount</div>
+              <div className="font-display font-black text-3xl font-mono-jb">₹{totalRs.toLocaleString()}</div>
+              <div className="mt-3 text-sm text-zinc-400">Paid: <span className="text-emerald-400 font-mono-jb">₹{paidRs.toLocaleString()}</span></div>
+              <div className="mt-2 h-1.5 rounded-full bg-white/5 overflow-hidden">
+                <div className="h-full bg-[#E11D48]" style={{ width: `${Math.min(100, (paidRs / (totalRs || 1)) * 100)}%` }} />
+              </div>
+            </div>
+
+            {(user.role === "owner" || user.role === "staff") && (
+              <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
+                <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Update status</div>
+                <select data-testid="status-select" defaultValue={p.status} onChange={(e) => updateStatus.mutate(e.target.value)} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2 text-sm">
+                  {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                </select>
+              </div>
+            )}
+
+            {user.role === "owner" && (
+              <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
+                <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Assign staff</div>
+                <select data-testid="assign-staff" defaultValue={p.assigned_staff || ""} onChange={(e) => e.target.value && assignStaff.mutate(e.target.value)} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2 text-sm">
+                  <option value="">— Select engineer —</option>
+                  {users.map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({u.email})</option>)}
+                </select>
+                {p.assigned_staff_name && <p className="text-xs text-zinc-500 mt-2">Assigned: {p.assigned_staff_name}</p>}
+              </div>
+            )}
+
+            {p.notes && (
+              <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
+                <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Notes</div>
+                <p className="text-sm text-zinc-300 whitespace-pre-wrap">{p.notes}</p>
+              </div>
+            )}
+            {p.reference_url && (
+              <a href={p.reference_url} target="_blank" rel="noreferrer" className="block border border-white/10 rounded-lg p-6 bg-[#0F0F14] hover:border-[#E11D48]/50">
+                <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-1">Reference</div>
+                <div className="text-sm text-[#E11D48] truncate">{p.reference_url}</div>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </DashboardShell>
+  );
+}
+
+function UploadBtn({ projectId, onDone }) {
+  const ref = useRef();
+  const [busy, setBusy] = useState(false);
+  const onFile = async (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    setBusy(true);
+    try {
+      const fd = new FormData(); fd.append("file", file);
+      await api.post(`/projects/${projectId}/deliverable`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+      toast.success("Uploaded!"); onDone();
+    } catch (e) { toast.error("Upload failed"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <>
+      <input ref={ref} data-testid="upload-file" type="file" accept="audio/*,.wav,.mp3,.flac,.aiff" onChange={onFile} className="hidden" />
+      <button data-testid="upload-btn" onClick={() => ref.current?.click()} disabled={busy} className="bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 rounded-md text-sm flex items-center gap-2 disabled:opacity-50">
+        <UploadSimple size={16} /> {busy ? "Uploading…" : "Upload deliverable"}
+      </button>
+    </>
+  );
+}
+
+function AudioPreview({ projectId, filename, artistBlocked }) {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    let url;
+    (async () => {
+      const res = await api.get(`/projects/${projectId}/stream`, { responseType: "blob" });
+      url = URL.createObjectURL(res.data);
+      setSrc(url);
+    })();
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [projectId]);
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-3">
+        <Waveform weight="duotone" size={20} className="text-[#E11D48]" />
+        <div className="text-sm truncate">{filename}</div>
+        {artistBlocked && <span className="ml-auto flex items-center gap-1 text-[10px] uppercase tracking-widest text-amber-400"><LockKey size={12} /> Preview only</span>}
+      </div>
+      {src ? (
+        <audio
+          data-testid="audio-player"
+          controls
+          controlsList={artistBlocked ? "nodownload noplaybackrate" : ""}
+          onContextMenu={(e) => e.preventDefault()}
+          src={src}
+          className="w-full"
+        />
+      ) : (<div className="text-xs text-zinc-500">Loading audio…</div>)}
+      {artistBlocked && <p className="text-xs text-zinc-500 mt-3">Download unlocks once final 50% payment is complete.</p>}
+    </div>
+  );
+}
+
+function PaymentCard({ project, user, halfPaid, fullyPaid, onPaid }) {
+  const [loading, setLoading] = useState(false);
+
+  const pay = async (phase) => {
+    setLoading(true);
+    try {
+      const { data } = await api.post(`/payments/${project.project_id}/order?phase=${phase}`);
+      const opts = {
+        key: data.key_id, amount: data.amount, currency: "INR", order_id: data.order_id,
+        name: "Vedo Records", description: `${project.title} — ${phase === "initial" ? "50% initial" : "50% final"}`,
+        prefill: { name: user.name, email: user.email },
+        theme: { color: "#E11D48" },
+        handler: async (res) => {
+          try {
+            await api.post("/payments/verify", res);
+            toast.success("Payment successful!"); onPaid();
+          } catch { toast.error("Verification failed"); }
+        },
+      };
+      // Load Razorpay checkout script on demand
+      if (!window.Razorpay) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = resolve; s.onerror = reject; document.body.appendChild(s);
+        });
+      }
+      new window.Razorpay(opts).open();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Payment init failed");
+    } finally { setLoading(false); }
+  };
+
+  if (user.role !== "artist") return null;
+  if (fullyPaid) return (
+    <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-6">
+      <div className="flex items-center gap-3">
+        <CheckCircle weight="fill" size={24} className="text-emerald-400" />
+        <div>
+          <div className="font-display font-bold">Fully paid</div>
+          <div className="text-sm text-zinc-400">You can download the deliverable.</div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
+      <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Payment</div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className={`p-4 rounded-md border ${halfPaid ? "border-emerald-500/30 bg-emerald-500/5" : "border-white/10"}`}>
+          <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">Initial 50%</div>
+          <div className="font-display font-black text-xl font-mono-jb">₹{((project.quoted_amount_paise || 0) / 200).toLocaleString()}</div>
+          {halfPaid ? (<div className="text-xs text-emerald-400 mt-2">Paid ✓</div>) : (
+            <button data-testid="pay-initial-btn" onClick={() => pay("initial")} disabled={loading} className="mt-3 w-full bg-[#E11D48] hover:bg-[#F43F5E] py-2 rounded text-sm font-semibold">Pay now</button>
+          )}
+        </div>
+        <div className={`p-4 rounded-md border ${halfPaid ? "border-white/10" : "border-white/5 opacity-50"}`}>
+          <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">Final 50%</div>
+          <div className="font-display font-black text-xl font-mono-jb">₹{(((project.quoted_amount_paise || 0) - (project.paid_paise || 0)) / 100).toLocaleString()}</div>
+          <button data-testid="pay-final-btn" disabled={!halfPaid || !project.deliverable_path || loading} onClick={() => pay("final")} className="mt-3 w-full bg-white/5 hover:bg-white/10 border border-white/10 py-2 rounded text-sm font-semibold disabled:opacity-50">
+            {!halfPaid ? "Pay initial first" : !project.deliverable_path ? "Await delivery" : "Pay & download"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

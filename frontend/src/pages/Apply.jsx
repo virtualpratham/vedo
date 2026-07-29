@@ -1,0 +1,116 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/AuthContext";
+import { toast } from "sonner";
+import { ArrowLeft, MusicNotes } from "@phosphor-icons/react";
+
+const SERVICES = [
+  { id: "recording", label: "Recording", price: 15000 },
+  { id: "mixing", label: "Mixing", price: 20000 },
+  { id: "mastering", label: "Mastering", price: 10000 },
+  { id: "full-production", label: "Full Production", price: 60000 },
+];
+
+export default function Apply() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [form, setForm] = useState({
+    title: "", genre: "", service: "recording", studio_id: "", session_date: "", notes: "", reference_url: "", quoted_amount: 15000,
+  });
+  const [submitting, setSubmitting] = useState(false);
+
+  const { data: studios = [] } = useQuery({
+    queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data,
+  });
+
+  const update = (k, v) => setForm({ ...form, [k]: v });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.title || !form.studio_id) { toast.error("Fill title & studio"); return; }
+    setSubmitting(true);
+    try {
+      const { data } = await api.post("/projects", form);
+      toast.success("Application submitted!");
+      navigate(`/project/${data.project_id}`);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed");
+    } finally { setSubmitting(false); }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#05050A] text-white">
+      <div className="max-w-3xl mx-auto px-6 py-16">
+        <button data-testid="back-btn" onClick={() => navigate("/dashboard")} className="text-zinc-400 hover:text-white flex items-center gap-2 mb-8 text-sm">
+          <ArrowLeft size={16} /> Back to dashboard
+        </button>
+        <div className="mb-10">
+          <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-4">New Application</div>
+          <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">Tell us about<br />your project.</h1>
+        </div>
+        <form onSubmit={submit} className="space-y-6">
+          <Field label="Project title">
+            <input data-testid="input-title" required value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Midnight EP" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Genre">
+              <input data-testid="input-genre" value={form.genre} onChange={(e) => update("genre", e.target.value)} placeholder="Hip-Hop, Rock, Pop…" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
+            </Field>
+            <Field label="Session date (optional)">
+              <input data-testid="input-date" type="date" value={form.session_date} onChange={(e) => update("session_date", e.target.value)} className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
+            </Field>
+          </div>
+          <Field label="Service">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {SERVICES.map((s) => (
+                <button key={s.id} type="button" data-testid={`service-${s.id}`}
+                  onClick={() => setForm({ ...form, service: s.id, quoted_amount: s.price })}
+                  className={`p-4 rounded-md border text-left transition-all ${form.service === s.id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
+                  <MusicNotes size={20} className="text-[#E11D48] mb-2" />
+                  <div className="font-semibold text-sm">{s.label}</div>
+                  <div className="text-xs text-zinc-500 mt-1">from ₹{s.price.toLocaleString()}</div>
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Studio">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              {studios.map((st) => (
+                <button key={st.studio_id} type="button" data-testid={`studio-pick-${st.studio_id}`}
+                  onClick={() => update("studio_id", st.studio_id)}
+                  className={`p-4 rounded-md border text-left transition-all ${form.studio_id === st.studio_id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
+                  <div className="font-semibold text-sm">{st.name}</div>
+                  <div className="text-xs text-zinc-500 mt-1">{st.location}</div>
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Quoted amount (INR)">
+            <input data-testid="input-amount" type="number" min={1000} step={500} value={form.quoted_amount} onChange={(e) => update("quoted_amount", Number(e.target.value))} className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none font-mono-jb" />
+            <p className="text-xs text-zinc-500 mt-2">50% (₹{(form.quoted_amount / 2).toLocaleString()}) is due to confirm. Remaining 50% before delivery.</p>
+          </Field>
+          <Field label="Reference track URL (optional)">
+            <input data-testid="input-ref" value={form.reference_url} onChange={(e) => update("reference_url", e.target.value)} placeholder="https://…" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
+          </Field>
+          <Field label="Project notes">
+            <textarea data-testid="input-notes" value={form.notes} onChange={(e) => update("notes", e.target.value)} rows={4} placeholder="Tell us about vibe, references, deadlines…" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
+          </Field>
+          <button data-testid="submit-application-btn" disabled={submitting} type="submit" className="bg-[#E11D48] hover:bg-[#F43F5E] disabled:opacity-50 w-full py-4 rounded-md font-semibold transition-all active:scale-95">
+            {submitting ? "Submitting…" : "Submit application →"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <div>
+      <div className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500 mb-2">{label}</div>
+      {children}
+    </div>
+  );
+}

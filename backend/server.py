@@ -1,72 +1,496 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Header, Query, Request, Response, Depends, Form
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+from starlette.responses import StreamingResponse, JSONResponse
 from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
+import os, logging, uuid, io, requests, hmac, hashlib
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
+from pydantic import BaseModel, Field, EmailStr
+from typing import List, Optional, Literal
+from datetime import datetime, timezone, timedelta
+import razorpay
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+client_mongo = AsyncIOMotorClient(mongo_url)
+db = client_mongo[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+APP_NAME = os.environ.get("APP_NAME", "vedo-records")
+OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "virtualpratham@gmail.com")
+EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY")
+STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
+
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET")
+try:
+    rzp_client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
+except Exception:
+    rzp_client = None
+
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+logger = logging.getLogger("vedo")
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ----------------- Object Storage -----------------
+storage_key = None
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+def init_storage():
+    global storage_key
+    if storage_key:
+        return storage_key
+    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_LLM_KEY}, timeout=30)
+    resp.raise_for_status()
+    storage_key = resp.json()["storage_key"]
+    return storage_key
 
-# Add your routes to the router instead of directly to app
+def put_object(path: str, data: bytes, content_type: str) -> dict:
+    key = init_storage()
+    resp = requests.put(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key, "Content-Type": content_type},
+        data=data, timeout=180
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+def get_object(path: str):
+    key = init_storage()
+    resp = requests.get(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key}, timeout=120, stream=True
+    )
+    resp.raise_for_status()
+    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
+
+# ----------------- Auth Helpers -----------------
+async def get_current_user(request: Request):
+    token = request.cookies.get("session_token")
+    if not token:
+        auth = request.headers.get("Authorization")
+        if auth and auth.startswith("Bearer "):
+            token = auth.split(" ", 1)[1]
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid session")
+    exp = session.get("expires_at")
+    if isinstance(exp, str):
+        exp = datetime.fromisoformat(exp)
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="Session expired")
+    user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
+
+def require_role(*roles):
+    async def _dep(user=Depends(get_current_user)):
+        if user["role"] not in roles:
+            raise HTTPException(status_code=403, detail="Forbidden")
+        return user
+    return _dep
+
+# ----------------- Models -----------------
+class UserOut(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    role: str
+    phone: Optional[str] = None
+
+class ProjectCreate(BaseModel):
+    title: str
+    genre: str
+    service: str  # recording, mixing, mastering, full-production
+    studio_id: str
+    session_date: Optional[str] = None
+    notes: Optional[str] = None
+    reference_url: Optional[str] = None
+    quoted_amount: int  # in INR (rupees)
+
+class ProjectStatusUpdate(BaseModel):
+    status: str
+    note: Optional[str] = None
+
+class MessageCreate(BaseModel):
+    project_id: str
+    text: str
+
+class StaffAssign(BaseModel):
+    staff_user_id: str
+
+class StudioIn(BaseModel):
+    name: str
+    location: str
+    description: Optional[str] = None
+    image_url: Optional[str] = None
+
+# ----------------- Auth Endpoints -----------------
+@api_router.post("/auth/session")
+async def process_session(request: Request, response: Response):
+    body = await request.json()
+    session_id = body.get("session_id")
+    if not session_id:
+        raise HTTPException(status_code=400, detail="session_id required")
+
+    resp = requests.get(
+        "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+        headers={"X-Session-ID": session_id}, timeout=30
+    )
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid session_id")
+    data = resp.json()
+    email = data["email"]
+    name = data["name"]
+    picture = data.get("picture", "")
+    session_token = data["session_token"]
+
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing:
+        user_id = existing["user_id"]
+        # ensure owner email is always owner
+        role = "owner" if email.lower() == OWNER_EMAIL.lower() else existing.get("role", "artist")
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {"name": name, "picture": picture, "role": role, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        role = "owner" if email.lower() == OWNER_EMAIL.lower() else "artist"
+        await db.users.insert_one({
+            "user_id": user_id, "email": email, "name": name, "picture": picture,
+            "role": role, "created_at": datetime.now(timezone.utc).isoformat()
+        })
+
+    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+    await db.user_sessions.insert_one({
+        "user_id": user_id, "session_token": session_token,
+        "expires_at": expires_at.isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+
+    response.set_cookie(
+        key="session_token", value=session_token, httponly=True,
+        secure=True, samesite="none", path="/", max_age=7*24*3600
+    )
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    return {"user": UserOut(**user).model_dump(), "session_token": session_token}
+
+@api_router.get("/auth/me")
+async def me(user=Depends(get_current_user)):
+    return UserOut(**user).model_dump()
+
+@api_router.post("/auth/logout")
+async def logout(request: Request, response: Response):
+    token = request.cookies.get("session_token")
+    if token:
+        await db.user_sessions.delete_one({"session_token": token})
+    response.delete_cookie("session_token", path="/", samesite="none", secure=True)
+    return {"ok": True}
+
+# ----------------- Studios / Users (admin) -----------------
+DEFAULT_STUDIOS = [
+    {"studio_id": "studio-a", "name": "Vedo Studio A", "location": "Mumbai", "description": "Main mixing & mastering suite with SSL console.", "image_url": "https://images.pexels.com/photos/5749202/pexels-photo-5749202.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"},
+    {"studio_id": "studio-b", "name": "Vedo Studio B", "location": "Mumbai", "description": "Production suite for beats, tracking & vocals.", "image_url": "https://images.unsplash.com/photo-1627407660893-fe01f60d44c4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHw0fHxtdXNpYyUyMHByb2R1Y2VyJTIwc3R1ZGlvfGVufDB8fHx8MTc4NTMwMTcwMXww&ixlib=rb-4.1.0&q=85"},
+    {"studio_id": "studio-c", "name": "Vedo Studio C", "location": "Delhi", "description": "Live tracking room with premium mic locker.", "image_url": "https://images.unsplash.com/photo-1518972559570-7cc1309f3229?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHw0fHxyZWNvcmRpbmclMjBzdHVkaW8lMjBjb25zb2xlfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85"},
+]
+
+async def seed_studios():
+    for s in DEFAULT_STUDIOS:
+        await db.studios.update_one({"studio_id": s["studio_id"]}, {"$setOnInsert": s}, upsert=True)
+
+@api_router.get("/studios")
+async def list_studios():
+    items = await db.studios.find({}, {"_id": 0}).to_list(100)
+    return items
+
+@api_router.post("/studios")
+async def create_studio(body: StudioIn, user=Depends(require_role("owner"))):
+    s = body.model_dump()
+    s["studio_id"] = f"studio-{uuid.uuid4().hex[:6]}"
+    await db.studios.insert_one(s)
+    s.pop("_id", None)
+    return s
+
+@api_router.get("/users")
+async def list_users(role: Optional[str] = None, user=Depends(require_role("owner"))):
+    q = {}
+    if role:
+        q["role"] = role
+    items = await db.users.find(q, {"_id": 0}).to_list(500)
+    return items
+
+@api_router.patch("/users/{user_id}/role")
+async def update_role(user_id: str, body: dict, user=Depends(require_role("owner"))):
+    new_role = body.get("role")
+    if new_role not in ("artist", "staff", "owner"):
+        raise HTTPException(400, "invalid role")
+    await db.users.update_one({"user_id": user_id}, {"$set": {"role": new_role}})
+    return {"ok": True}
+
+# ----------------- Projects -----------------
+STATUS_FLOW = ["applied", "payment_pending", "in_progress", "mixing", "mastering", "review", "final_payment_pending", "delivered"]
+
+@api_router.post("/projects")
+async def create_project(body: ProjectCreate, user=Depends(get_current_user)):
+    project_id = f"proj_{uuid.uuid4().hex[:10]}"
+    now = datetime.now(timezone.utc).isoformat()
+    total_paise = int(body.quoted_amount) * 100
+    doc = {
+        "project_id": project_id,
+        "artist_user_id": user["user_id"],
+        "artist_name": user["name"],
+        "artist_email": user["email"],
+        "title": body.title,
+        "genre": body.genre,
+        "service": body.service,
+        "studio_id": body.studio_id,
+        "session_date": body.session_date,
+        "notes": body.notes,
+        "reference_url": body.reference_url,
+        "quoted_amount_paise": total_paise,
+        "paid_paise": 0,
+        "status": "payment_pending",
+        "assigned_staff": None,
+        "deliverable_path": None,
+        "deliverable_filename": None,
+        "created_at": now,
+        "updated_at": now,
+        "history": [{"status": "applied", "at": now, "by": user["user_id"], "note": "Application submitted"}],
+    }
+    await db.projects.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/projects")
+async def list_projects(user=Depends(get_current_user)):
+    role = user["role"]
+    if role == "owner":
+        q = {}
+    elif role == "staff":
+        q = {"assigned_staff": user["user_id"]}
+    else:
+        q = {"artist_user_id": user["user_id"]}
+    items = await db.projects.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return items
+
+@api_router.get("/projects/{project_id}")
+async def get_project(project_id: str, user=Depends(get_current_user)):
+    p = await db.projects.find_one({"project_id": project_id}, {"_id": 0})
+    if not p:
+        raise HTTPException(404, "Not found")
+    role = user["role"]
+    if role == "artist" and p["artist_user_id"] != user["user_id"]:
+        raise HTTPException(403, "Forbidden")
+    if role == "staff" and p.get("assigned_staff") != user["user_id"]:
+        raise HTTPException(403, "Forbidden")
+    return p
+
+@api_router.patch("/projects/{project_id}/status")
+async def update_status(project_id: str, body: ProjectStatusUpdate, user=Depends(require_role("owner", "staff"))):
+    p = await db.projects.find_one({"project_id": project_id})
+    if not p:
+        raise HTTPException(404, "Not found")
+    if body.status not in STATUS_FLOW:
+        raise HTTPException(400, "Invalid status")
+    now = datetime.now(timezone.utc).isoformat()
+    await db.projects.update_one(
+        {"project_id": project_id},
+        {"$set": {"status": body.status, "updated_at": now},
+         "$push": {"history": {"status": body.status, "at": now, "by": user["user_id"], "note": body.note or ""}}}
+    )
+    return {"ok": True}
+
+@api_router.patch("/projects/{project_id}/assign")
+async def assign_staff(project_id: str, body: StaffAssign, user=Depends(require_role("owner"))):
+    staff = await db.users.find_one({"user_id": body.staff_user_id})
+    if not staff or staff["role"] != "staff":
+        raise HTTPException(400, "Not a staff user")
+    await db.projects.update_one(
+        {"project_id": project_id},
+        {"$set": {"assigned_staff": body.staff_user_id, "assigned_staff_name": staff["name"], "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    return {"ok": True}
+
+# ----------------- Payments (Razorpay) -----------------
+@api_router.get("/payments/config")
+async def payments_config():
+    return {"key_id": RAZORPAY_KEY_ID, "configured": bool(RAZORPAY_KEY_ID and not RAZORPAY_KEY_ID.endswith("placeholder"))}
+
+@api_router.post("/payments/{project_id}/order")
+async def create_order(project_id: str, phase: Literal["initial", "final"] = "initial", user=Depends(get_current_user)):
+    if rzp_client is None or not RAZORPAY_KEY_ID or RAZORPAY_KEY_ID.endswith("placeholder"):
+        raise HTTPException(400, "Razorpay not configured. Owner must set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.")
+    p = await db.projects.find_one({"project_id": project_id})
+    if not p or p["artist_user_id"] != user["user_id"]:
+        raise HTTPException(403, "Forbidden")
+    total = p["quoted_amount_paise"]
+    half = total // 2
+    amount = half if phase == "initial" else (total - p.get("paid_paise", 0))
+    receipt = f"vedo-{project_id[:20]}-{phase[:5]}"[:40]
+    order = rzp_client.order.create({
+        "amount": amount, "currency": "INR", "receipt": receipt, "payment_capture": 1,
+        "notes": {"project_id": project_id, "phase": phase, "artist": user["email"]}
+    })
+    await db.payments.insert_one({
+        "order_id": order["id"], "project_id": project_id, "phase": phase,
+        "amount_paise": amount, "status": "created", "user_id": user["user_id"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return {"order_id": order["id"], "amount": amount, "currency": "INR", "key_id": RAZORPAY_KEY_ID}
+
+@api_router.post("/payments/verify")
+async def verify_payment(request: Request, user=Depends(get_current_user)):
+    body = await request.json()
+    order_id = body.get("razorpay_order_id")
+    payment_id = body.get("razorpay_payment_id")
+    signature = body.get("razorpay_signature")
+    if not all([order_id, payment_id, signature]):
+        raise HTTPException(400, "Missing fields")
+    try:
+        rzp_client.utility.verify_payment_signature({
+            "razorpay_order_id": order_id, "razorpay_payment_id": payment_id, "razorpay_signature": signature
+        })
+    except razorpay.errors.SignatureVerificationError:
+        raise HTTPException(400, "Invalid signature")
+
+    pay_rec = await db.payments.find_one({"order_id": order_id})
+    if not pay_rec:
+        raise HTTPException(404, "Order not found")
+    await db.payments.update_one({"order_id": order_id}, {"$set": {"status": "paid", "payment_id": payment_id, "paid_at": datetime.now(timezone.utc).isoformat()}})
+
+    project = await db.projects.find_one({"project_id": pay_rec["project_id"]})
+    new_paid = project.get("paid_paise", 0) + pay_rec["amount_paise"]
+    new_status = project["status"]
+    if pay_rec["phase"] == "initial":
+        new_status = "in_progress"
+    elif pay_rec["phase"] == "final":
+        new_status = "delivered"
+    now = datetime.now(timezone.utc).isoformat()
+    await db.projects.update_one(
+        {"project_id": pay_rec["project_id"]},
+        {"$set": {"paid_paise": new_paid, "status": new_status, "updated_at": now},
+         "$push": {"history": {"status": new_status, "at": now, "by": user["user_id"], "note": f"Payment received ({pay_rec['phase']})"}}}
+    )
+    return {"ok": True, "status": new_status}
+
+# ----------------- Deliverables (WAV upload + stream) -----------------
+@api_router.post("/projects/{project_id}/deliverable")
+async def upload_deliverable(project_id: str, file: UploadFile = File(...), user=Depends(require_role("owner", "staff"))):
+    p = await db.projects.find_one({"project_id": project_id})
+    if not p:
+        raise HTTPException(404, "Not found")
+    if user["role"] == "staff" and p.get("assigned_staff") != user["user_id"]:
+        raise HTTPException(403, "Not assigned")
+    ext = (file.filename or "file.wav").rsplit(".", 1)[-1].lower()
+    if ext not in ("wav", "mp3", "flac", "aiff"):
+        raise HTTPException(400, "Only audio (wav/mp3/flac/aiff) allowed")
+    path = f"{APP_NAME}/deliverables/{project_id}/{uuid.uuid4().hex}.{ext}"
+    data = await file.read()
+    result = put_object(path, data, file.content_type or "audio/wav")
+    now = datetime.now(timezone.utc).isoformat()
+    await db.projects.update_one(
+        {"project_id": project_id},
+        {"$set": {
+            "deliverable_path": result["path"],
+            "deliverable_filename": file.filename,
+            "deliverable_size": result.get("size"),
+            "deliverable_content_type": file.content_type or "audio/wav",
+            "status": "review" if p["status"] not in ("delivered",) else p["status"],
+            "updated_at": now
+        },
+         "$push": {"history": {"status": "review", "at": now, "by": user["user_id"], "note": f"Deliverable uploaded: {file.filename}"}}}
+    )
+    return {"ok": True, "path": result["path"]}
+
+@api_router.get("/projects/{project_id}/stream")
+async def stream_deliverable(project_id: str, user=Depends(get_current_user)):
+    p = await db.projects.find_one({"project_id": project_id})
+    if not p:
+        raise HTTPException(404, "Not found")
+    role = user["role"]
+    if role == "artist" and p["artist_user_id"] != user["user_id"]:
+        raise HTTPException(403, "Forbidden")
+    if role == "staff" and p.get("assigned_staff") != user["user_id"]:
+        raise HTTPException(403, "Forbidden")
+    if not p.get("deliverable_path"):
+        raise HTTPException(404, "No deliverable yet")
+    # Artists can preview but not download until fully paid
+    content, ctype = get_object(p["deliverable_path"])
+    fully_paid = p.get("paid_paise", 0) >= p.get("quoted_amount_paise", 0)
+    if role == "artist" and not fully_paid:
+        headers = {"Content-Disposition": "inline", "X-Preview-Only": "true"}
+    else:
+        headers = {"Content-Disposition": f'attachment; filename="{p.get("deliverable_filename","deliverable.wav")}"'}
+    return Response(content=content, media_type=ctype, headers=headers)
+
+# ----------------- Messages -----------------
+@api_router.post("/messages")
+async def post_message(body: MessageCreate, user=Depends(get_current_user)):
+    p = await db.projects.find_one({"project_id": body.project_id})
+    if not p:
+        raise HTTPException(404, "Project not found")
+    allowed = user["role"] == "owner" or p["artist_user_id"] == user["user_id"] or p.get("assigned_staff") == user["user_id"]
+    if not allowed:
+        raise HTTPException(403, "Forbidden")
+    msg = {
+        "message_id": f"msg_{uuid.uuid4().hex[:10]}",
+        "project_id": body.project_id,
+        "user_id": user["user_id"],
+        "user_name": user["name"],
+        "role": user["role"],
+        "text": body.text,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.messages.insert_one(msg)
+    msg.pop("_id", None)
+    return msg
+
+@api_router.get("/messages/{project_id}")
+async def list_messages(project_id: str, user=Depends(get_current_user)):
+    p = await db.projects.find_one({"project_id": project_id})
+    if not p:
+        raise HTTPException(404, "Not found")
+    allowed = user["role"] == "owner" or p["artist_user_id"] == user["user_id"] or p.get("assigned_staff") == user["user_id"]
+    if not allowed:
+        raise HTTPException(403, "Forbidden")
+    items = await db.messages.find({"project_id": project_id}, {"_id": 0}).sort("created_at", 1).to_list(1000)
+    return items
+
+# ----------------- Owner Stats -----------------
+@api_router.get("/stats/owner")
+async def owner_stats(user=Depends(require_role("owner"))):
+    total_projects = await db.projects.count_documents({})
+    active = await db.projects.count_documents({"status": {"$nin": ["delivered", "cancelled"]}})
+    delivered = await db.projects.count_documents({"status": "delivered"})
+    artists = await db.users.count_documents({"role": "artist"})
+    staff = await db.users.count_documents({"role": "staff"})
+    # revenue
+    pipeline = [{"$match": {"status": "paid"}}, {"$group": {"_id": None, "total": {"$sum": "$amount_paise"}}}]
+    agg = await db.payments.aggregate(pipeline).to_list(1)
+    revenue_paise = agg[0]["total"] if agg else 0
+    return {
+        "total_projects": total_projects,
+        "active_projects": active,
+        "delivered_projects": delivered,
+        "total_artists": artists,
+        "total_staff": staff,
+        "revenue_inr": revenue_paise // 100,
+    }
+
+# ----------------- Root & startup -----------------
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Vedo Records API", "app": APP_NAME}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,13 +501,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+@app.on_event("startup")
+async def on_startup():
+    await seed_studios()
+    try:
+        init_storage()
+        logger.info("Storage initialized")
+    except Exception as e:
+        logger.error(f"Storage init failed: {e}")
 
 @app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+async def on_shutdown():
+    client_mongo.close()
