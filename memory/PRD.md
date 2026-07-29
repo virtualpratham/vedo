@@ -4,30 +4,47 @@
 Client "Vedo Records" (owner: virtualpratham@gmail.com) runs 3 recording studios. Artists apply online for recording/mixing/mastering, staff/engineers deliver the work, and the owner sees & controls everything from one dashboard. Inspired by the Audife WordPress theme (dark cinematic aesthetic).
 
 ## Personas
-- **Owner** (virtualpratham@gmail.com — auto-role on first sign-in): full control — all projects, revenue, artists, staff, studios.
-- **Studio staff / engineer**: sees & works on assigned projects, uploads deliverables, chats with the artist.
-- **Artist / client**: applies for projects, pays 50% upfront + 50% before delivery, previews (but cannot download) deliverables until final payment.
+- **Owner** (virtualpratham@gmail.com — auto-role on first sign-in) → routed to `/admin`
+- **Staff / engineer** → routed to `/studio`
+- **Artist / client** → routed to `/dashboard`
 
 ## Architecture
-- FastAPI backend, MongoDB, React 19 (CRA + craco), TailwindCSS, shadcn/ui, react-query, framer-motion, Phosphor Icons, react-fast-marquee.
-- Auth: Emergent-managed Google OAuth (session token in httpOnly cookie).
-- Payments: Razorpay (test placeholders in .env — owner must provide real keys to enable checkout).
-- File storage: Emergent object storage for WAV uploads; streamed back via signed backend endpoint; artists get `Content-Disposition: inline` + `X-Preview-Only: true` header until full payment.
+- FastAPI backend, MongoDB, React 19 (CRA + craco), TailwindCSS, shadcn/ui, react-query, Phosphor Icons, react-fast-marquee.
+- Auth: Emergent-managed Google OAuth (session token in httpOnly cookie). Role-based routing on both client and server.
+- Payments: Razorpay (placeholder keys — owner must provide real keys to enable checkout). 50% initial + 50% final.
+- File storage: Emergent object storage; artists stream (no download) until fully paid.
 
-## Implemented (2026-02)
-- Public landing page: hero, marquee, services, 3-studio showcase, CTA.
-- Google OAuth login + role-based dashboards (artist / staff / owner).
-- Project application flow (title, genre, service, studio, session date, quote, reference, notes).
-- Project detail: status timeline (8 steps), payment card (50/50), deliverable upload/preview, threaded messaging, status update, staff assignment.
-- Owner tools: stats (revenue, artists, staff, projects), user role management, all-projects table.
-- Razorpay 50/50 split (initial + final) — verify + auto-progress project status to `in_progress` / `delivered`.
-- Object-storage-backed audio player with preview-only lock (no download until final payment).
+## Implemented
+### 2026-02-01 · Initial MVP
+- Landing page (hero, marquee, services, 3-studio showcase, CTA)
+- Google OAuth + role auto-assignment
+- Unified `/dashboard` (role-adaptive)
+- Application flow, project detail w/ 8-step timeline
+- Deliverable upload + preview-only WAV stream
+- Threaded messaging, Razorpay 50/50 checkout
+- 100% backend test pass
+
+### 2026-02-01 · Option B — Split admin routes
+- New backend: `GET /api/payments` (owner, with enrichment)
+- New role-based routing:
+  - `/admin` — Owner Console (sidebar layout)
+    - Overview (5 stats + recent activity)
+    - Projects (searchable + status filter)
+    - Artists (search + role dropdown)
+    - Staff (search + role dropdown)
+    - Studios (list + add-studio form)
+    - Payments (ledger + received/pending totals)
+  - `/studio` — Staff dashboard (assignments only)
+  - `/dashboard` — Artist dashboard (own projects)
+- `Protected` component enforces role at route level; `RoleRedirect` on `/dashboard` sends owner→`/admin`, staff→`/studio`
+- `AuthCallback` redirects by role after Google sign-in
+- 20/20 backend + all frontend routing tests pass
 
 ## Backlog / next tasks
-- P0: Owner to add real `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` in backend/.env to enable live payments.
-- P1: Session scheduling calendar per studio (currently free-text date).
-- P1: Email notifications (Resend) — application received, deliverable ready, payment received.
-- P1: Studio manager CRUD UI (list already backed by /api/studios; create endpoint exists — needs UI).
-- P2: Audio waveform visualisation and multi-file deliverables per project.
-- P2: Invoice PDF export and GST-friendly invoicing.
-- P2: Public portfolio / testimonials management.
+- P0: Owner to add real `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` to enable live payments.
+- P1: Session scheduling calendar per studio (day/week view, avoid double-booking).
+- P1: Email notifications via Resend — application received, deliverable ready, payment received.
+- P1: Lead-capture form on landing → owner's "Prospects" tab (+ conversion boost).
+- P2: Invoice PDF (GST-friendly) auto-generated on payment.
+- P2: Waveform visualisation and multi-file deliverables per project.
+- P2: Studio delete / edit UI (backend supports create only right now).
