@@ -1,0 +1,31 @@
+{
+  "summary": "Retested WaveformPlayer robustness on /project/proj_demo_3 (artist_demo_token) with hard reload. The visual fallback works correctly (waveform-error shown, waveform/wave-toggle hidden). However, wavesurfer's async load() Promise rejection is NOT swallowed — 'signal is aborted without reason' and 'Unable to decode audio data' still surface as uncaught pageerrors and trigger the CRA dev-error overlay. Rapid StrictMode nav (dashboard <-> proj_demo_3 x3) produces additional AbortError leaks. Regression tests for proj_demo_2 invoice buttons and studios/studio-a Book buttons pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WaveformPlayer.jsx (line 45)", "issue": "ws.load(src) returns a Promise; the sync try/catch cannot catch its rejection. Result: 'Unable to decode audio data' escapes as an unhandled promise rejection, triggering CRA red overlay and pageerror. Fix: ws.load(src).catch((e)=>{ if (!cancelled && e?.name!=='AbortError') setDecodeFailed(true); });", "selector": "[data-testid='waveform-error']", "priority": "HIGH"},
+      {"component": "WaveformPlayer.jsx (unmount)", "issue": "On rapid unmount during in-flight fetch, wavesurfer's internal AbortController raises 'signal is aborted without reason' as an unhandled rejection (bypasses ws.on('error') because the instance is destroyed first). Needs .catch on the load promise (which will fire AbortError after destroy) so the rejection is handled.", "selector": "n/a", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "StrictMode double-mount / rapid route change", "issue": "3 additional pageerrors after 3 rapid dashboard<->project/proj_demo_3 transitions, 2 of them AbortError leaks.", "affected_selectors": ["[data-testid='waveform-error']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "In /app/frontend/src/components/WaveformPlayer.jsx line 45, replace sync try/catch with a promise chain: ws.load(src).catch((e)=>{ if (cancelled) return; if (e && (e.name==='AbortError' || String(e).includes('AbortError'))) return; setDecodeFailed(true); }); — remove the sync try/catch wrapper.",
+    "Consider adding a top-level window.addEventListener('unhandledrejection', filter) OR ensure every WaveSurfer async call (.load, .destroy) has .catch handlers to suppress AbortError during cleanup.",
+    "Verify the CRA overlay disappears and pageerrors count is 0 on both initial load and rapid renav after fix."
+  ],
+  "critical_code_review_comments": [
+    "WaveformPlayer.jsx: ws.load() is async — sync try/catch is a no-op for its rejection. This is why the previous 'fix' still shows CRA overlay + uncaught errors."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "60% (3/5 assertions on primary test pass; both regressions pass)"},
+  "seed_data_creation": "None",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "artist=artist_demo_token via cookie session_token",
+  "context_for_next_testing_agent": "Bundle was fresh (hard reload used). waveform-error fallback DOES render. Remaining failures are async promise-rejection leaks from wavesurfer.js load() and destroy() during in-flight fetch. Test with page.on('pageerror') and check #webpack-dev-server-client-overlay count == 0 after fix. Also test rapid dashboard<->proj_demo_3 x3 to catch AbortError leaks on unmount.",
+  "rca_of_the_issue": "wavesurfer.js v7 load() returns a Promise that rejects with a DOMException ('signal is aborted without reason') when the internal AbortController is aborted (on destroy) or with 'Unable to decode audio data' for the 44-byte stub WAV. The current code wraps ws.load(src) in a synchronous try/catch, which does NOT catch async rejections. The rejection therefore reaches window.unhandledrejection, which CRA's dev overlay listens to and displays as a fatal error. Fix: attach .catch() to ws.load(src) and filter AbortError."
+}
