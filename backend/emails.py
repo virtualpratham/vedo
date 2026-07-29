@@ -4,7 +4,11 @@ deliverable ready, payment received."""
 import os
 import logging
 import asyncio
+from pathlib import Path
 import httpx
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).parent / ".env")
 
 logger = logging.getLogger("vedo.emails")
 
@@ -12,6 +16,7 @@ EMAIL_BASE_URL = "https://integrations.emergentagent.com"
 EMAIL_KEY = os.environ.get("EMERGENT_EMAIL_KEY")
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Vedo Records")
 OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "")
+logger.info(f"[emails] initialized · key_set={bool(EMAIL_KEY)} · from='{EMAIL_FROM_NAME}' · owner='{OWNER_EMAIL}'")
 
 
 def _shell(title: str, preheader: str, body_html: str, cta_url: str = "", cta_label: str = "") -> str:
