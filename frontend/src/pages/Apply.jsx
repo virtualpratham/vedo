@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { toast } from "sonner";
-import { ArrowLeft, MusicNotes, Clock } from "@phosphor-icons/react";
+import { ArrowLeft, MusicNotes, Clock, Calendar as CalendarIcon } from "@phosphor-icons/react";
+import { Popover, PopoverTrigger, PopoverContent } from "../components/ui/popover";
+import { Calendar } from "../components/ui/calendar";
 
 const SERVICES = [
   { id: "recording", label: "Recording", price: 15000 },
@@ -85,7 +87,25 @@ export default function Apply() {
               <input data-testid="input-genre" value={form.genre} onChange={(e) => update("genre", e.target.value)} placeholder="Hip-Hop, Rock, Pop…" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
             </Field>
             <Field label="Session date (optional)">
-              <input data-testid="input-date" type="date" value={form.session_date} onChange={(e) => update("session_date", e.target.value)} className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button data-testid="input-date" type="button" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 text-left focus:border-[#E11D48] focus:outline-none flex items-center gap-2 hover:border-white/30 transition-colors">
+                    <CalendarIcon size={16} className="text-zinc-500" />
+                    <span className={form.session_date ? "text-white" : "text-zinc-500"}>
+                      {form.session_date ? new Date(form.session_date + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "Pick a date"}
+                    </span>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 bg-[#0F0F14] border-white/10" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={form.session_date ? new Date(form.session_date + "T00:00") : undefined}
+                    onSelect={(d) => update("session_date", d ? d.toISOString().slice(0, 10) : "")}
+                    disabled={(d) => d < new Date(new Date().setHours(0,0,0,0))}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
             </Field>
           </div>
           <Field label="Service">

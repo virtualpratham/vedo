@@ -2,14 +2,16 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { Plus, X, CaretDown, CaretUp } from "@phosphor-icons/react";
+import { Plus, X, CaretDown, CaretUp, PencilSimple, Trash } from "@phosphor-icons/react";
 import SlotManager from "../../components/SlotManager";
 
 export default function AdminStudios() {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [expanded, setExpanded] = useState({});
+  const [editing, setEditing] = useState(null); // studio_id being edited
   const [form, setForm] = useState({ name: "", location: "", description: "", image_url: "" });
+  const [editForm, setEditForm] = useState({ name: "", location: "", description: "", image_url: "" });
 
   const { data: studios = [] } = useQuery({ queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data });
 
@@ -23,7 +25,20 @@ export default function AdminStudios() {
     onError: () => toast.error("Failed to add studio"),
   });
 
+  const update = useMutation({
+    mutationFn: async ({ studio_id, ...body }) => api.patch(`/studios/${studio_id}`, body),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["studios"] }); toast.success("Studio updated"); setEditing(null); },
+    onError: () => toast.error("Failed to update"),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (studio_id) => api.delete(`/studios/${studio_id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["studios"] }); toast.success("Studio removed"); },
+    onError: (e) => toast.error(e.response?.data?.detail || "Failed to delete"),
+  });
+
   const toggle = (id) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
+  const startEdit = (s) => { setEditing(s.studio_id); setEditForm({ name: s.name, location: s.location, description: s.description || "", image_url: s.image_url || "" }); };
 
   return (
     <div className="p-6 lg:p-12">
@@ -65,11 +80,34 @@ export default function AdminStudios() {
                 <div className="font-display font-bold text-xl">{s.name}</div>
                 <p className="text-sm text-zinc-500 truncate">{s.description}</p>
               </div>
-              <button data-testid={`toggle-slots-${s.studio_id}`} onClick={() => toggle(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
-                {expanded[s.studio_id] ? <CaretUp size={12} /> : <CaretDown size={12} />}
-                {expanded[s.studio_id] ? "Hide slots" : "Manage slots"}
-              </button>
+              <div className="flex items-center gap-2">
+                <button data-testid={`edit-studio-${s.studio_id}`} onClick={() => startEdit(s)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
+                  <PencilSimple size={12} weight="bold" /> Edit
+                </button>
+                <button data-testid={`del-studio-${s.studio_id}`} onClick={() => window.confirm(`Delete ${s.name}? Slots will be removed and staff unassigned. Projects will block delete.`) && remove.mutate(s.studio_id)} className="text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
+                  <Trash size={12} weight="bold" />
+                </button>
+                <button data-testid={`toggle-slots-${s.studio_id}`} onClick={() => toggle(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
+                  {expanded[s.studio_id] ? <CaretUp size={12} /> : <CaretDown size={12} />}
+                  {expanded[s.studio_id] ? "Hide slots" : "Manage slots"}
+                </button>
+              </div>
             </div>
+            {editing === s.studio_id && (
+              <div className="border-t border-white/10 p-5 bg-[#05050A]">
+                <div className="text-xs font-bold uppercase tracking-widest text-[#E11D48] mb-3">Edit studio</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input data-testid={`edit-name-${s.studio_id}`} value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder="Name" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
+                  <input data-testid={`edit-location-${s.studio_id}`} value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} placeholder="Location" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
+                  <input data-testid={`edit-image-${s.studio_id}`} value={editForm.image_url} onChange={(e) => setEditForm({ ...editForm, image_url: e.target.value })} placeholder="Image URL" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
+                  <input data-testid={`edit-desc-${s.studio_id}`} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} placeholder="Description" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
+                </div>
+                <div className="flex gap-2 mt-3">
+                  <button data-testid={`save-edit-${s.studio_id}`} onClick={() => update.mutate({ studio_id: s.studio_id, ...editForm })} className="bg-[#E11D48] hover:bg-[#F43F5E] px-4 py-1.5 rounded text-xs font-semibold">Save</button>
+                  <button onClick={() => setEditing(null)} className="text-zinc-500 hover:text-white px-3 py-1.5 text-xs">Cancel</button>
+                </div>
+              </div>
+            )}
             {expanded[s.studio_id] && (
               <div className="border-t border-white/10 p-5 bg-[#05050A]">
                 <SlotManager studioId={s.studio_id} canEdit={true} />

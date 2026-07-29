@@ -10,6 +10,7 @@ from typing import List, Optional, Literal
 from datetime import datetime, timezone, timedelta
 import razorpay
 from invoice_pdf import render_invoice
+import emails
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -273,6 +274,29 @@ async def create_studio(body: StudioIn, user=Depends(require_role("owner"))):
     s.pop("_id", None)
     return s
 
+@api_router.patch("/studios/{studio_id}")
+async def update_studio(studio_id: str, body: dict, user=Depends(require_role("owner"))):
+    fields = {k: body[k] for k in ("name", "location", "description", "image_url") if k in body}
+    if not fields:
+        raise HTTPException(400, "Nothing to update")
+    res = await db.studios.update_one({"studio_id": studio_id}, {"$set": fields})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Studio not found")
+    return {"ok": True}
+
+@api_router.delete("/studios/{studio_id}")
+async def delete_studio(studio_id: str, user=Depends(require_role("owner"))):
+    linked = await db.projects.count_documents({"studio_id": studio_id})
+    if linked > 0:
+        raise HTTPException(400, f"Cannot delete: {linked} project(s) still linked to this studio")
+    # cascade slots + staff assignments
+    await db.studio_slots.delete_many({"studio_id": studio_id})
+    await db.users.update_many({"studio_id": studio_id}, {"$set": {"studio_id": None}})
+    res = await db.studios.delete_one({"studio_id": studio_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Studio not found")
+    return {"ok": True}
+
 @api_router.get("/users")
 async def list_users(role: Optional[str] = None, user=Depends(require_role("owner"))):
     q = {}
@@ -305,6 +329,10 @@ async def create_staff(body: StaffCreate, owner=Depends(require_role("owner"))):
         "role": "staff", "studio_id": body.studio_id,
         "invited": True, "created_at": datetime.now(timezone.utc).isoformat(),
     })
+    # Send invite email (fire-and-forget)
+    studio_name = studio["name"] if body.studio_id else "Vedo Records"
+    sign_in_url = f"https://vedo-studio-manager.preview.emergentagent.com/"
+    emails.fire(emails.staff_invite(email, body.name, studio_name, sign_in_url))
     return {"ok": True, "user_id": user_id, "existing": False}
 
 @api_router.patch("/users/{user_id}/role")
@@ -361,6 +389,16 @@ async def create_project(body: ProjectCreate, user=Depends(get_current_user)):
             {"slot_id": booked_slot["slot_id"]},
             {"$set": {"status": "booked", "project_id": project_id, "notes": (booked_slot.get("notes") or "") + f" · booked by {user['name']}"}}
         )
+    # Emails: notify artist + owner
+    studio = await db.studios.find_one({"studio_id": body.studio_id}, {"_id": 0}) or {}
+    dashboard_url = "https://vedo-studio-manager.preview.emergentagent.com/dashboard"
+    emails.fire(emails.application_received(user["email"], user["name"], body.title, body.service, studio.get("name", body.studio_id), dashboard_url, body.quoted_amount))
+    emails.fire(emails.owner_notify(
+        f"New application: {body.title}",
+        f"<p><b>{user['name']}</b> ({user['email']}) applied for <b>{body.service}</b> at <b>{studio.get('name', body.studio_id)}</b>.</p>"
+        f"<p>Quote: <b>Rs. {body.quoted_amount:,}</b></p>",
+        cta_url="https://vedo-studio-manager.preview.emergentagent.com/admin/projects", cta_label="Review in admin",
+    ))
     doc.pop("_id", None)
     return doc
 
@@ -479,6 +517,11 @@ async def verify_payment(request: Request, user=Depends(get_current_user)):
         {"$set": {"paid_paise": new_paid, "status": new_status, "updated_at": now},
          "$push": {"history": {"status": new_status, "at": now, "by": user["user_id"], "note": f"Payment received ({pay_rec['phase']})"}}}
     )
+    emails.fire(emails.payment_received(
+        project.get("artist_email", ""), project.get("artist_name", "Artist"), project.get("title", "your project"),
+        pay_rec["phase"], pay_rec["amount_paise"] // 100,
+        f"https://vedo-studio-manager.preview.emergentagent.com/project/{pay_rec['project_id']}",
+    ))
     return {"ok": True, "status": new_status}
 
 @api_router.get("/projects/{project_id}/invoice")
