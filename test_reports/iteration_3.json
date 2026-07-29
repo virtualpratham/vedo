@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 3 backend testing (studio-scoped access refactor). Extended /app/backend/tests/backend_test.py with 33 new tests covering studio-scoped access rules for staff on projects list/detail, status updates, messages, deliverable uploads, streaming, plus the new PATCH /api/users/{id}/studio endpoint and studio_id field in /auth/me. Seeded a second staff user (user_staff_b_test, token=TEST_staff_b_token, studio-b) to fully cross-validate studio isolation. All 50 tests pass (100%).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/projects/{id}/assign", "issue": "Endpoint returns 404 — it has been fully removed from server.py, but review_request stated it 'still exists but is deprecated'. Frontend that still calls it (if any) will break. Either restore as a no-op (returning 200) or confirm it can be dropped and remove any remaining UI callers."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Decide on /api/projects/{id}/assign: keep as deprecated no-op returning 200, or remove UI references. It is currently absent (404)."
+  ],
+  "critical_code_review_comments": [
+    "PATCH /api/users/{id}/studio does not validate the target user exists or that they are staff — an owner could set studio_id on an artist or a non-existent user_id silently (update_one with no match returns ok). Consider verifying the user exists and role==staff before setting.",
+    "PATCH /api/users/{id}/studio accepts an untyped `body: dict`; use a Pydantic model (e.g., StudioAssignIn) for input validation consistency with the rest of the API.",
+    "server.py is a single ~540-line file — consider splitting routers (auth, projects, payments, messages) into modules for maintainability."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "not tested (per request)"},
+  "seed_data_creation": "Inserted MongoDB user user_staff_b_test (TEST Staff B, role=staff, studio_id=studio-b, email=TEST_staffb@vedo.in) and matching session token TEST_staff_b_token (30-day expiry) to cross-validate studio isolation between studio-a and studio-b staff.",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "owner=owner_demo_1785336280476, artist=artist_demo_token, staff-a=staff_demo_token, staff-b=TEST_staff_b_token (seeded)",
+  "context_for_next_testing_agent": "Backend uses Bearer token auth via db.user_sessions. Studio-scoped access is implemented via can_access_project()/ensure_access() helpers in server.py. Demo projects: proj_demo_1 (studio-a), proj_demo_2 (studio-b), proj_demo_3 (studio-c). Seeded staff-b (user_staff_b_test / TEST_staff_b_token) remains in DB for reuse. The deprecated /projects/{id}/assign endpoint is currently NOT present (404) — flagged as minor issue.",
+  "rca_of_the_issue": "N/A — no failures. Only discrepancy is the /assign endpoint being fully removed while the review request implied it should still respond."
+}

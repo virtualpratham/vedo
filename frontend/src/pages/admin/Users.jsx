@@ -10,13 +10,23 @@ export default function AdminUsers({ role, title, description }) {
     queryKey: ["users", role],
     queryFn: async () => (await api.get(role === "all" ? "/users" : `/users?role=${role}`)).data,
   });
+  const { data: studios = [] } = useQuery({
+    queryKey: ["studios"],
+    queryFn: async () => (await api.get("/studios")).data,
+    enabled: role === "staff",
+  });
 
   const setRole = useMutation({
     mutationFn: async ({ user_id, role }) => api.patch(`/users/${user_id}/role`, { role }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success("Role updated"); },
   });
+  const setStudio = useMutation({
+    mutationFn: async ({ user_id, studio_id }) => api.patch(`/users/${user_id}/studio`, { studio_id: studio_id || null }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success("Studio assigned"); },
+  });
 
   const filtered = users.filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
+  const studioMap = Object.fromEntries(studios.map((s) => [s.studio_id, s]));
 
   return (
     <div className="p-6 lg:p-12">
@@ -35,6 +45,7 @@ export default function AdminUsers({ role, title, description }) {
               <th className="text-left px-5 py-3">Name</th>
               <th className="text-left px-5 py-3">Email</th>
               <th className="text-left px-5 py-3">Role</th>
+              {role === "staff" && <th className="text-left px-5 py-3">Studio</th>}
               <th className="text-right px-5 py-3">Change role</th>
             </tr>
           </thead>
@@ -53,6 +64,19 @@ export default function AdminUsers({ role, title, description }) {
                 <td className="px-5 py-3">
                   <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded ${u.role === "owner" ? "bg-[#E11D48]/20 text-[#F43F5E]" : u.role === "staff" ? "bg-blue-500/20 text-blue-300" : "bg-white/10 text-zinc-300"}`}>{u.role}</span>
                 </td>
+                {role === "staff" && (
+                  <td className="px-5 py-3">
+                    <select data-testid={`studio-${u.user_id}`} defaultValue={u.studio_id || ""} onChange={(e) => setStudio.mutate({ user_id: u.user_id, studio_id: e.target.value })} className="bg-[#0F0F14] border border-white/10 rounded px-2 py-1 text-xs min-w-[180px]">
+                      <option value="">— No studio (no access) —</option>
+                      {studios.map((s) => (
+                        <option key={s.studio_id} value={s.studio_id}>{s.name} · {s.location}</option>
+                      ))}
+                    </select>
+                    {u.studio_id && studioMap[u.studio_id] && (
+                      <div className="text-[10px] text-zinc-500 mt-1">Login unlocks all {studioMap[u.studio_id].name} projects.</div>
+                    )}
+                  </td>
+                )}
                 <td className="px-5 py-3 text-right">
                   <select data-testid={`role-${u.user_id}`} defaultValue={u.role} onChange={(e) => setRole.mutate({ user_id: u.user_id, role: e.target.value })} className="bg-[#0F0F14] border border-white/10 rounded px-2 py-1 text-xs">
                     <option value="artist">artist</option>
@@ -63,7 +87,7 @@ export default function AdminUsers({ role, title, description }) {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-12 text-center text-zinc-500 text-sm">No users found.</td></tr>
+              <tr><td colSpan={role === "staff" ? 5 : 4} className="px-5 py-12 text-center text-zinc-500 text-sm">No users found.</td></tr>
             )}
           </tbody>
         </table>

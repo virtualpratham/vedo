@@ -97,6 +97,25 @@ def require_role(*roles):
         return user
     return _dep
 
+def can_access_project(user, project) -> bool:
+    """Access rules:
+    - owner: everything
+    - artist: only own projects (artist_user_id match)
+    - staff: all projects in the studio they are assigned to (studio_id match)
+    """
+    role = user["role"]
+    if role == "owner":
+        return True
+    if role == "artist":
+        return project.get("artist_user_id") == user["user_id"]
+    if role == "staff":
+        return bool(user.get("studio_id")) and project.get("studio_id") == user["studio_id"]
+    return False
+
+def ensure_access(user, project):
+    if not can_access_project(user, project):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
 # ----------------- Models -----------------
 class UserOut(BaseModel):
     user_id: str
@@ -105,6 +124,7 @@ class UserOut(BaseModel):
     picture: Optional[str] = None
     role: str
     phone: Optional[str] = None
+    studio_id: Optional[str] = None
 
 class ProjectCreate(BaseModel):
     title: str
@@ -276,7 +296,10 @@ async def list_projects(user=Depends(get_current_user)):
     if role == "owner":
         q = {}
     elif role == "staff":
-        q = {"assigned_staff": user["user_id"]}
+        # Studio login: see everything in their studio. If not assigned to a studio, see nothing.
+        if not user.get("studio_id"):
+            return []
+        q = {"studio_id": user["studio_id"]}
     else:
         q = {"artist_user_id": user["user_id"]}
     items = await db.projects.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
@@ -287,11 +310,7 @@ async def get_project(project_id: str, user=Depends(get_current_user)):
     p = await db.projects.find_one({"project_id": project_id}, {"_id": 0})
     if not p:
         raise HTTPException(404, "Not found")
-    role = user["role"]
-    if role == "artist" and p["artist_user_id"] != user["user_id"]:
-        raise HTTPException(403, "Forbidden")
-    if role == "staff" and p.get("assigned_staff") != user["user_id"]:
-        raise HTTPException(403, "Forbidden")
+    ensure_access(user, p)
     return p
 
 @api_router.patch("/projects/{project_id}/status")
@@ -299,6 +318,7 @@ async def update_status(project_id: str, body: ProjectStatusUpdate, user=Depends
     p = await db.projects.find_one({"project_id": project_id})
     if not p:
         raise HTTPException(404, "Not found")
+    ensure_access(user, p)
     if body.status not in STATUS_FLOW:
         raise HTTPException(400, "Invalid status")
     now = datetime.now(timezone.utc).isoformat()
@@ -309,15 +329,15 @@ async def update_status(project_id: str, body: ProjectStatusUpdate, user=Depends
     )
     return {"ok": True}
 
-@api_router.patch("/projects/{project_id}/assign")
-async def assign_staff(project_id: str, body: StaffAssign, user=Depends(require_role("owner"))):
-    staff = await db.users.find_one({"user_id": body.staff_user_id})
-    if not staff or staff["role"] != "staff":
-        raise HTTPException(400, "Not a staff user")
-    await db.projects.update_one(
-        {"project_id": project_id},
-        {"$set": {"assigned_staff": body.staff_user_id, "assigned_staff_name": staff["name"], "updated_at": datetime.now(timezone.utc).isoformat()}}
-    )
+@api_router.patch("/users/{user_id}/studio")
+async def assign_user_studio(user_id: str, body: dict, owner=Depends(require_role("owner"))):
+    """Assign a staff user to a studio (studio login). Pass studio_id or null to unassign."""
+    studio_id = body.get("studio_id")
+    if studio_id:
+        studio = await db.studios.find_one({"studio_id": studio_id})
+        if not studio:
+            raise HTTPException(400, "Studio not found")
+    await db.users.update_one({"user_id": user_id}, {"$set": {"studio_id": studio_id}})
     return {"ok": True}
 
 # ----------------- Payments (Razorpay) -----------------
@@ -388,8 +408,7 @@ async def upload_deliverable(project_id: str, file: UploadFile = File(...), user
     p = await db.projects.find_one({"project_id": project_id})
     if not p:
         raise HTTPException(404, "Not found")
-    if user["role"] == "staff" and p.get("assigned_staff") != user["user_id"]:
-        raise HTTPException(403, "Not assigned")
+    ensure_access(user, p)
     ext = (file.filename or "file.wav").rsplit(".", 1)[-1].lower()
     if ext not in ("wav", "mp3", "flac", "aiff"):
         raise HTTPException(400, "Only audio (wav/mp3/flac/aiff) allowed")
@@ -416,17 +435,13 @@ async def stream_deliverable(project_id: str, user=Depends(get_current_user)):
     p = await db.projects.find_one({"project_id": project_id})
     if not p:
         raise HTTPException(404, "Not found")
-    role = user["role"]
-    if role == "artist" and p["artist_user_id"] != user["user_id"]:
-        raise HTTPException(403, "Forbidden")
-    if role == "staff" and p.get("assigned_staff") != user["user_id"]:
-        raise HTTPException(403, "Forbidden")
+    ensure_access(user, p)
     if not p.get("deliverable_path"):
         raise HTTPException(404, "No deliverable yet")
     # Artists can preview but not download until fully paid
     content, ctype = get_object(p["deliverable_path"])
     fully_paid = p.get("paid_paise", 0) >= p.get("quoted_amount_paise", 0)
-    if role == "artist" and not fully_paid:
+    if user["role"] == "artist" and not fully_paid:
         headers = {"Content-Disposition": "inline", "X-Preview-Only": "true"}
     else:
         headers = {"Content-Disposition": f'attachment; filename="{p.get("deliverable_filename","deliverable.wav")}"'}
@@ -438,9 +453,7 @@ async def post_message(body: MessageCreate, user=Depends(get_current_user)):
     p = await db.projects.find_one({"project_id": body.project_id})
     if not p:
         raise HTTPException(404, "Project not found")
-    allowed = user["role"] == "owner" or p["artist_user_id"] == user["user_id"] or p.get("assigned_staff") == user["user_id"]
-    if not allowed:
-        raise HTTPException(403, "Forbidden")
+    ensure_access(user, p)
     msg = {
         "message_id": f"msg_{uuid.uuid4().hex[:10]}",
         "project_id": body.project_id,
@@ -459,9 +472,7 @@ async def list_messages(project_id: str, user=Depends(get_current_user)):
     p = await db.projects.find_one({"project_id": project_id})
     if not p:
         raise HTTPException(404, "Not found")
-    allowed = user["role"] == "owner" or p["artist_user_id"] == user["user_id"] or p.get("assigned_staff") == user["user_id"]
-    if not allowed:
-        raise HTTPException(403, "Forbidden")
+    ensure_access(user, p)
     items = await db.messages.find({"project_id": project_id}, {"_id": 0}).sort("created_at", 1).to_list(1000)
     return items
 

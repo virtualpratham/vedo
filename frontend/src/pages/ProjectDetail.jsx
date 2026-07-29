@@ -144,12 +144,9 @@ export default function ProjectDetail() {
 
             {user.role === "owner" && (
               <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
-                <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Assign staff</div>
-                <select data-testid="assign-staff" defaultValue={p.assigned_staff || ""} onChange={(e) => e.target.value && assignStaff.mutate(e.target.value)} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2 text-sm">
-                  <option value="">— Select engineer —</option>
-                  {users.map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({u.email})</option>)}
-                </select>
-                {p.assigned_staff_name && <p className="text-xs text-zinc-500 mt-2">Assigned: {p.assigned_staff_name}</p>}
+                <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Studio</div>
+                <div className="text-sm text-zinc-300">{p.studio_id}</div>
+                <p className="text-xs text-zinc-500 mt-2">Anyone logged in with this studio's account can work on this project. Manage studio staff from <span className="font-mono-jb text-[#E11D48]">/admin/staff</span>.</p>
               </div>
             )}
 

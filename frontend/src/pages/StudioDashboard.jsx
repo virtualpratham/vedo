@@ -4,12 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { api, logout } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { STATUS_LABEL, STATUS_COLOR } from "../lib/status";
-import { VinylRecord, SignOut, ArrowRight, Waveform, House } from "@phosphor-icons/react";
+import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle } from "@phosphor-icons/react";
 
 export default function StudioDashboard() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const { data: projects = [] } = useQuery({ queryKey: ["projects"], queryFn: async () => (await api.get("/projects")).data });
+  const { data: studios = [] } = useQuery({ queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data });
+  const myStudio = studios.find((s) => s.studio_id === user?.studio_id);
 
   const onLogout = async () => { await logout(); setUser(null); navigate("/"); };
 
@@ -25,10 +27,10 @@ export default function StudioDashboard() {
           </div>
           <span className="font-display font-black tracking-tight">VEDO<span className="text-[#E11D48]">.</span></span>
         </Link>
-        <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#E11D48] mb-8">Engineer console</div>
+        <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#E11D48] mb-8">Studio console</div>
         <nav className="flex flex-col gap-1 text-sm">
           <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-white/10 text-white">
-            <Waveform size={18} weight="duotone" /> My assignments
+            <Waveform size={18} weight="duotone" /> Projects
           </div>
         </nav>
         <div className="mt-auto pt-6 border-t border-white/10">
@@ -39,7 +41,7 @@ export default function StudioDashboard() {
             {user?.picture ? <img src={user.picture} alt="" className="w-9 h-9 rounded-full" /> : <div className="w-9 h-9 rounded-full bg-blue-500 flex items-center justify-center text-sm font-bold">{user?.name?.[0]}</div>}
             <div className="min-w-0">
               <div className="text-sm font-semibold truncate">{user?.name}</div>
-              <div className="text-[10px] text-zinc-500 uppercase tracking-widest">Staff</div>
+              <div className="text-[10px] text-zinc-500 uppercase tracking-widest">Studio staff</div>
             </div>
           </div>
           <button data-testid="logout-btn" onClick={onLogout} className="flex items-center gap-2 text-xs text-zinc-500 hover:text-white">
@@ -49,14 +51,26 @@ export default function StudioDashboard() {
       </aside>
 
       <main className="flex-1 min-w-0 p-6 lg:p-12">
-        <header className="mb-10">
-          <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3">Welcome</div>
-          <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">{user?.name?.split(" ")[0]}.</h1>
-          <p className="text-zinc-500 mt-2">You have {active.length} active project{active.length === 1 ? "" : "s"} on the console.</p>
-        </header>
+        {!myStudio ? (
+          <div className="border border-amber-500/30 bg-amber-500/5 rounded-lg p-8 max-w-2xl">
+            <WarningCircle size={28} weight="duotone" className="text-amber-400 mb-3" />
+            <h2 className="font-display font-bold text-2xl mb-2">No studio assigned yet</h2>
+            <p className="text-zinc-400">Ask the owner to assign your account to one of the 3 studios from <span className="font-mono-jb">/admin/staff</span>. Once assigned, you'll see every project that comes into that studio here.</p>
+          </div>
+        ) : (
+          <>
+            <header className="mb-10">
+              <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3 flex items-center gap-2">
+                <MapPin size={14} weight="fill" /> {myStudio.location}
+              </div>
+              <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">{myStudio.name}</h1>
+              <p className="text-zinc-500 mt-2">You have {active.length} active project{active.length === 1 ? "" : "s"} in {myStudio.name}. Deliver them and hand them back to the artist.</p>
+            </header>
 
-        <ProjectSection title="Active" projects={active} navigate={navigate} />
-        {done.length > 0 && <div className="mt-10"><ProjectSection title="Delivered" projects={done} navigate={navigate} /></div>}
+            <ProjectSection title="Active" projects={active} navigate={navigate} />
+            {done.length > 0 && <div className="mt-10"><ProjectSection title="Delivered" projects={done} navigate={navigate} /></div>}
+          </>
+        )}
       </main>
     </div>
   );
