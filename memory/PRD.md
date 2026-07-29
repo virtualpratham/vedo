@@ -24,7 +24,19 @@ Client "Vedo Records" (owner: virtualpratham@gmail.com) runs 3 recording studios
 - Threaded messaging, Razorpay 50/50 checkout
 - 100% backend test pass
 
-### 2026-02-01 · Option B — Split admin routes
+### 2026-02-01 · Studio-scoped staff access
+- New concept: **one studio login per studio** (Studio A/B/C). Anyone from that studio can use it.
+- `PATCH /api/users/{id}/studio` (owner-only) assigns a staff user to exactly one studio.
+- `list_projects` / `get_project` / `deliverable` / `stream` / `messages` / `status update` all use single `can_access_project()` helper:
+  - Owner → everything
+  - Staff → **all projects in their studio** (via `studio_id` match)
+  - Artist → own projects only
+- Removed per-project `Assign staff` dropdown (no longer needed).
+- Studio Console UI (`/studio`) now shows studio name & location in header ("Vedo Studio A · Varanasi"), and warns if not yet assigned.
+- Admin `/admin/staff` now has a per-user "Studio" dropdown that instantly unlocks that studio's projects for the staff.
+
+### Verified live
+- Staff (Demo Engineer) assigned to Studio A → `GET /api/projects` returns exactly the 2 projects that came into Studio A (Midnight EP · Test Song). Studio B and C projects invisible. Owner still sees all 5.
 - New backend: `GET /api/payments` (owner, with enrichment)
 - New role-based routing:
   - `/admin` — Owner Console (sidebar layout)

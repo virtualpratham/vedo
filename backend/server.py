@@ -332,6 +332,11 @@ async def update_status(project_id: str, body: ProjectStatusUpdate, user=Depends
 @api_router.patch("/users/{user_id}/studio")
 async def assign_user_studio(user_id: str, body: dict, owner=Depends(require_role("owner"))):
     """Assign a staff user to a studio (studio login). Pass studio_id or null to unassign."""
+    target = await db.users.find_one({"user_id": user_id})
+    if not target:
+        raise HTTPException(404, "User not found")
+    if target.get("role") != "staff":
+        raise HTTPException(400, "Studio can only be assigned to staff users")
     studio_id = body.get("studio_id")
     if studio_id:
         studio = await db.studios.find_one({"studio_id": studio_id})

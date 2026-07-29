@@ -17,10 +17,6 @@ export default function ProjectDetail() {
 
   const { data: p } = useQuery({ queryKey: ["proj", id], queryFn: async () => (await api.get(`/projects/${id}`)).data });
   const { data: messages = [] } = useQuery({ queryKey: ["msgs", id], queryFn: async () => (await api.get(`/messages/${id}`)).data, refetchInterval: 5000 });
-  const { data: users = [] } = useQuery({
-    queryKey: ["staff-list"], enabled: user?.role === "owner",
-    queryFn: async () => (await api.get("/users?role=staff")).data,
-  });
 
   const sendMsg = useMutation({
     mutationFn: async () => api.post("/messages", { project_id: id, text: msg }),
@@ -29,10 +25,6 @@ export default function ProjectDetail() {
   const updateStatus = useMutation({
     mutationFn: async (status) => api.patch(`/projects/${id}/status`, { status }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["proj", id] }); toast.success("Status updated"); },
-  });
-  const assignStaff = useMutation({
-    mutationFn: async (uid) => api.patch(`/projects/${id}/assign`, { staff_user_id: uid }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["proj", id] }); toast.success("Staff assigned"); },
   });
 
   if (!p) return <DashboardShell><div className="p-12 text-zinc-400">Loading…</div></DashboardShell>;
