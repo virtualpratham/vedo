@@ -16,6 +16,7 @@ import AdminProjects from "@/pages/admin/Projects";
 import AdminUsers from "@/pages/admin/Users";
 import AdminStudios from "@/pages/admin/Studios";
 import AdminPayments from "@/pages/admin/Payments";
+import AdminPortfolio from "@/pages/admin/Portfolio";
 
 function AppRouter() {
   const location = useLocation();
@@ -33,6 +34,7 @@ function AppRouter() {
         <Route path="artists" element={<AdminUsers role="artist" title="Artists" description="Everyone who has signed in as a client." />} />
         <Route path="staff" element={<AdminUsers role="staff" title="Staff & engineers" description="Team members who can be assigned to projects." />} />
         <Route path="studios" element={<AdminStudios />} />
+        <Route path="work" element={<AdminPortfolio />} />
         <Route path="payments" element={<AdminPayments />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

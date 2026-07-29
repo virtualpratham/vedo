@@ -158,6 +158,12 @@ class StaffCreate(BaseModel):
     name: str
     studio_id: Optional[str] = None
 
+class PortfolioIn(BaseModel):
+    artist_name: str
+    genre: str
+    year: Optional[int] = None
+    image_url: Optional[str] = None
+
 # ----------------- Auth Endpoints -----------------
 @api_router.post("/auth/session")
 async def process_session(request: Request, response: Response):
@@ -525,6 +531,28 @@ async def list_payments(user=Depends(require_role("owner"))):
         it["artist_name"] = proj.get("artist_name", "—")
         it["artist_email"] = proj.get("artist_email", "—")
     return items
+
+# ----------------- Portfolio (public "Work" section) -----------------
+@api_router.get("/portfolio")
+async def list_portfolio():
+    items = await db.portfolio.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return items
+
+@api_router.post("/portfolio")
+async def create_portfolio_item(body: PortfolioIn, owner=Depends(require_role("owner"))):
+    item = body.model_dump()
+    item["item_id"] = f"work_{uuid.uuid4().hex[:8]}"
+    item["created_at"] = datetime.now(timezone.utc).isoformat()
+    await db.portfolio.insert_one(item)
+    item.pop("_id", None)
+    return item
+
+@api_router.delete("/portfolio/{item_id}")
+async def delete_portfolio_item(item_id: str, owner=Depends(require_role("owner"))):
+    res = await db.portfolio.delete_one({"item_id": item_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
 
 # ----------------- Owner Stats -----------------
 @api_router.get("/stats/owner")

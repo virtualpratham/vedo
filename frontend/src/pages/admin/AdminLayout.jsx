@@ -2,7 +2,7 @@ import React from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import { logout } from "../../lib/api";
-import { ChartLineUp, Waveform, Users, MicrophoneStage, Buildings, CurrencyInr, SignOut, VinylRecord, House } from "@phosphor-icons/react";
+import { ChartLineUp, Waveform, Users, MicrophoneStage, Buildings, CurrencyInr, SignOut, VinylRecord, House, MusicNotes } from "@phosphor-icons/react";
 
 const NAV = [
   { to: "/admin", icon: ChartLineUp, label: "Overview", end: true },
@@ -10,6 +10,7 @@ const NAV = [
   { to: "/admin/artists", icon: MicrophoneStage, label: "Artists" },
   { to: "/admin/staff", icon: Users, label: "Staff" },
   { to: "/admin/studios", icon: Buildings, label: "Studios" },
+  { to: "/admin/work", icon: MusicNotes, label: "Work" },
   { to: "/admin/payments", icon: CurrencyInr, label: "Payments" },
 ];
 

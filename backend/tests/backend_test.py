@@ -396,3 +396,60 @@ class TestDeprecatedAssignEndpoint:
         # Report the actual code so we know if it was removed
         assert r.status_code in (200, 404), f"Unexpected: {r.status_code} {r.text}"
         # Note: per review_request it should still work; a 404 here is an issue to report.
+
+
+# ---------------- Iteration 6: Portfolio (public Work section) ----------------
+class TestPortfolio:
+    def test_list_public_no_auth(self):
+        r = requests.get(f"{API}/portfolio")
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert isinstance(data, list)
+        assert len(data) >= 4, f"expected >=4 seeded items, got {len(data)}"
+        for it in data:
+            assert "item_id" in it
+            assert "artist_name" in it
+            assert "genre" in it
+            assert "_id" not in it
+
+    def test_create_requires_owner(self):
+        payload = {"artist_name": "TEST_Artist", "genre": "TestGenre"}
+        assert requests.post(f"{API}/portfolio", headers=H(), json=payload).status_code == 401
+        assert requests.post(f"{API}/portfolio", headers=H(ARTIST_TOKEN), json=payload).status_code == 403
+        assert requests.post(f"{API}/portfolio", headers=H(STAFF_TOKEN), json=payload).status_code == 403
+
+    def test_owner_create_get_delete(self):
+        payload = {"artist_name": "TEST_PortfolioArtist", "genre": "TestPop", "year": 2026, "image_url": "https://x/y.jpg"}
+        r = requests.post(f"{API}/portfolio", headers=H(OWNER_TOKEN), json=payload)
+        assert r.status_code in (200, 201), r.text
+        created = r.json()
+        assert created["item_id"].startswith("work_")
+        assert created["artist_name"] == "TEST_PortfolioArtist"
+        assert created["genre"] == "TestPop"
+        assert created["year"] == 2026
+        assert created["image_url"] == "https://x/y.jpg"
+        assert "created_at" in created
+        assert "_id" not in created
+        iid = created["item_id"]
+
+        # Verify persisted in public list
+        r = requests.get(f"{API}/portfolio")
+        ids = [i["item_id"] for i in r.json()]
+        assert iid in ids
+
+        # Delete forbidden for non-owner
+        assert requests.delete(f"{API}/portfolio/{iid}", headers=H(ARTIST_TOKEN)).status_code == 403
+        assert requests.delete(f"{API}/portfolio/{iid}", headers=H(STAFF_TOKEN)).status_code == 403
+
+        # Owner delete
+        r = requests.delete(f"{API}/portfolio/{iid}", headers=H(OWNER_TOKEN))
+        assert r.status_code == 200
+
+        # Confirm removed
+        r = requests.get(f"{API}/portfolio")
+        ids = [i["item_id"] for i in r.json()]
+        assert iid not in ids
+
+    def test_delete_unknown_404(self):
+        r = requests.delete(f"{API}/portfolio/work_doesnotexist", headers=H(OWNER_TOKEN))
+        assert r.status_code == 404

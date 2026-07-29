@@ -19,6 +19,10 @@ export default function Landing() {
     queryKey: ["studios"],
     queryFn: async () => (await api.get("/studios")).data,
   });
+  const { data: works = [] } = useQuery({
+    queryKey: ["portfolio-public"],
+    queryFn: async () => (await api.get("/portfolio")).data,
+  });
 
   const services = [
     { icon: MicrophoneStage, name: "Recording", desc: "Full band or vocal tracking in our live rooms." },
@@ -41,6 +45,7 @@ export default function Landing() {
           <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400 font-display">
             <a data-testid="nav-services" href="#services" className="hover:text-white transition-colors">Services</a>
             <a data-testid="nav-studios" href="#studios" className="hover:text-white transition-colors">Studios</a>
+            <a data-testid="nav-work" href="#work" className="hover:text-white transition-colors">Work</a>
             <a data-testid="nav-contact" href="#contact" className="hover:text-white transition-colors">Contact</a>
           </div>
           <div className="flex items-center gap-3">
@@ -140,6 +145,49 @@ export default function Landing() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Work */}
+      <section id="work" className="py-24 lg:py-32 border-t border-white/5">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
+          <div className="flex items-end justify-between mb-16 flex-wrap gap-4">
+            <div>
+              <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-4">03 — Work</div>
+              <h2 className="font-display font-black text-4xl sm:text-5xl lg:text-6xl tracking-tighter">Artists we've<br />worked with.</h2>
+            </div>
+            <p className="hidden md:block text-zinc-500 max-w-md text-sm">A snapshot of releases mixed & mastered by Vedo. New records added often.</p>
+          </div>
+
+          {works.length === 0 ? (
+            <div className="border border-dashed border-white/10 rounded-lg p-16 text-center">
+              <MusicNotes size={44} weight="duotone" className="text-[#E11D48] mx-auto mb-4" />
+              <p className="text-zinc-500 text-sm max-w-md mx-auto">Portfolio is being curated. Come back soon — or start your own project below.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-lg overflow-hidden">
+              {works.map((w, i) => (
+                <div key={w.item_id} data-testid={`work-card-${i}`} className="group bg-[#0F0F14] hover:bg-[#12121A] transition-colors relative">
+                  {w.image_url ? (
+                    <div className="aspect-square overflow-hidden">
+                      <img src={w.image_url} alt={w.artist_name} className="w-full h-full object-cover opacity-75 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700" />
+                    </div>
+                  ) : (
+                    <div className="aspect-square flex items-center justify-center bg-gradient-to-br from-[#0F0F14] to-[#1A0510]">
+                      <MusicNotes size={44} weight="duotone" className="text-[#E11D48]/40 group-hover:text-[#E11D48] transition-colors" />
+                    </div>
+                  )}
+                  <div className="p-4 lg:p-5">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="text-[10px] font-bold tracking-[0.2em] uppercase text-[#E11D48] truncate">{w.genre}</div>
+                      {w.year && <div className="text-[10px] font-mono-jb text-zinc-500">{w.year}</div>}
+                    </div>
+                    <div className="font-display font-bold text-lg leading-tight truncate">{w.artist_name}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
