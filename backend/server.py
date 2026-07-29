@@ -465,6 +465,20 @@ async def list_messages(project_id: str, user=Depends(get_current_user)):
     items = await db.messages.find({"project_id": project_id}, {"_id": 0}).sort("created_at", 1).to_list(1000)
     return items
 
+# ----------------- Payments listing (owner) -----------------
+@api_router.get("/payments")
+async def list_payments(user=Depends(require_role("owner"))):
+    items = await db.payments.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    pids = list({p["project_id"] for p in items if p.get("project_id")})
+    projects = await db.projects.find({"project_id": {"$in": pids}}, {"_id": 0, "project_id": 1, "title": 1, "artist_name": 1, "artist_email": 1}).to_list(1000)
+    pmap = {p["project_id"]: p for p in projects}
+    for it in items:
+        proj = pmap.get(it.get("project_id"), {})
+        it["project_title"] = proj.get("title", "—")
+        it["artist_name"] = proj.get("artist_name", "—")
+        it["artist_email"] = proj.get("artist_email", "—")
+    return items
+
 # ----------------- Owner Stats -----------------
 @api_router.get("/stats/owner")
 async def owner_stats(user=Depends(require_role("owner"))):

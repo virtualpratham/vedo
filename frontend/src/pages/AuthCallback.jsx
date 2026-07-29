@@ -25,7 +25,8 @@ export default function AuthCallback() {
         setUser(data.user);
         // clear the hash
         window.history.replaceState(null, "", window.location.pathname);
-        navigate("/dashboard", { replace: true, state: { user: data.user } });
+        const dest = data.user.role === "owner" ? "/admin" : data.user.role === "staff" ? "/studio" : "/dashboard";
+        navigate(dest, { replace: true, state: { user: data.user } });
       } catch (e) {
         console.error(e);
         navigate("/", { replace: true });

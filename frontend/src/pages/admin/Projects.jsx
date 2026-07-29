@@ -1,0 +1,75 @@
+import React, { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { useNavigate } from "react-router-dom";
+import { STATUS_LABEL, STATUS_COLOR, STATUS_ORDER } from "../../lib/status";
+import { MagnifyingGlass } from "@phosphor-icons/react";
+
+export default function AdminProjects() {
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("all");
+  const { data: projects = [] } = useQuery({ queryKey: ["projects"], queryFn: async () => (await api.get("/projects")).data });
+
+  const filtered = useMemo(() => {
+    return projects.filter((p) => {
+      if (status !== "all" && p.status !== status) return false;
+      if (q && !`${p.title} ${p.artist_name} ${p.artist_email} ${p.genre}`.toLowerCase().includes(q.toLowerCase())) return false;
+      return true;
+    });
+  }, [projects, q, status]);
+
+  return (
+    <div className="p-6 lg:p-12">
+      <header className="mb-8">
+        <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3">All projects</div>
+        <h1 className="font-display font-black text-4xl tracking-tighter">Projects</h1>
+      </header>
+
+      <div className="flex flex-wrap gap-3 mb-6">
+        <div className="relative flex-1 min-w-[240px]">
+          <MagnifyingGlass size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+          <input data-testid="proj-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, artist, email…" className="w-full bg-[#0F0F14] border border-white/10 rounded-md pl-9 pr-4 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" />
+        </div>
+        <select data-testid="proj-status-filter" value={status} onChange={(e) => setStatus(e.target.value)} className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2.5 text-sm">
+          <option value="all">All statuses</option>
+          {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+        </select>
+      </div>
+
+      <div className="border border-white/10 rounded-lg overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-white/5 text-xs font-bold uppercase tracking-widest text-zinc-500">
+            <tr>
+              <th className="text-left px-5 py-3">Project</th>
+              <th className="text-left px-5 py-3">Artist</th>
+              <th className="text-left px-5 py-3">Service</th>
+              <th className="text-left px-5 py-3">Status</th>
+              <th className="text-right px-5 py-3">Quote</th>
+              <th className="text-right px-5 py-3">Paid</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((p) => (
+              <tr key={p.project_id} onClick={() => navigate(`/project/${p.project_id}`)} data-testid={`proj-row-${p.project_id}`} className="border-t border-white/5 hover:bg-white/5 cursor-pointer">
+                <td className="px-5 py-3 font-semibold">{p.title}</td>
+                <td className="px-5 py-3 text-zinc-400">{p.artist_name}<div className="text-[10px] text-zinc-600">{p.artist_email}</div></td>
+                <td className="px-5 py-3 text-zinc-400 font-mono-jb text-xs">{p.service}</td>
+                <td className="px-5 py-3">
+                  <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded ${STATUS_COLOR[p.status] || "bg-white/10"}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-current" /> {STATUS_LABEL[p.status] || p.status}
+                  </span>
+                </td>
+                <td className="px-5 py-3 text-right font-mono-jb">₹{((p.quoted_amount_paise || 0) / 100).toLocaleString()}</td>
+                <td className="px-5 py-3 text-right font-mono-jb text-emerald-400">₹{((p.paid_paise || 0) / 100).toLocaleString()}</td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr><td colSpan={6} className="px-5 py-12 text-center text-zinc-500 text-sm">No projects match your filters.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
