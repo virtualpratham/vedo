@@ -1,0 +1,33 @@
+{
+  "summary": "Iteration 8 — Book Slot flow, Waveform audio player, Invoice PDF. Backend: added TestBookSlot (6 tests) and TestInvoice (10 tests) to /app/backend/tests/backend_test.py — all 16 new tests PASS. Full suite 88/88 PASS sequentially. Frontend (1440x900): /studios/studio-a as artist_demo shows book-slot-slot_demo_1 and book-slot-slot_demo_3 (available only; slot_demo_2 which is booked has no Book button). Clicking Book navigates to /apply?studio_id=studio-a&slot_id=slot_demo_1&date=2026-07-30&start=10:00&end=13:00; the Apply page shows 'SLOT RESERVED FOR BOOKING · Vedo Studio A · Thu, 30 Jul · 10:00–13:00' banner and pre-selects the studio-a card and 07/30/2026 session date. On /project/proj_demo_2 the artist sees a 'Fully paid' card with two invoice buttons dl-invoice-initial and dl-invoice-final; clicking each triggers a browser download of a valid PDF (header %PDF, ~2.4KB) with filename vedo-invoice-proj_demo_-{phase}.pdf. On /project/proj_demo_3 (unpaid, has deliverable) the WaveformPlayer renders with data-testid='waveform' and 'wave-toggle', 'Preview only' amber badge is visible, and no dl-invoice buttons appear.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WaveformPlayer", "issue": "wavesurfer.js emits uncaught 'AbortError: signal is aborted without reason' from ws.destroy() on React StrictMode double-mount and 'Unable to decode audio data' when the served WAV is not decodable — both surface as the red React dev error overlay on /project/proj_demo_3. Add ws.on('error', ...) and wrap the cleanup destroy() in try/catch (or track a mounted flag) so the component fails gracefully with a friendly message instead of triggering an uncaught runtime error.", "selector": "[data-testid='waveform']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/apply", "issues": ["Session date field uses browser-native <input type=date> picker (07/30/2026 with UA calendar icon) instead of the shadcn Calendar/Popover used elsewhere in the app — inconsistent with design system."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "WaveformPlayer.jsx: add ws.on('error', ...) and wrap the cleanup destroy() in try/catch (or use a cancelled flag) to swallow AbortError from StrictMode double-mount. Show a fallback 'Preview unavailable' block when audio can't be decoded so the red dev overlay does not fire.",
+    "Consider replacing the native date input on /apply with the shadcn Calendar component to match rest of the app."
+  ],
+  "critical_code_review_comments": [
+    "server.py get_invoice calls ensure_access before validating the phase query param — a viewer with access requesting phase=xyz returns 400 (correct), but an unauthorized caller with a valid project id gets 403 before phase validation runs; document ordering is fine but noted.",
+    "WaveformPlayer has no error listener and no cancellation guard around ws.destroy(); uncaught runtime errors leak to the console/dev overlay."
+  ],
+  "updated_files": ["/app/backend/tests/backend_test.py"],
+  "success_rate": {"backend": "100% (88/88; 16/16 new)", "frontend": "95% — Book flow, Apply banner+prefill, Invoice PDF download (initial+final), Waveform testids all verified; wavesurfer runtime errors observed but non-blocking"},
+  "seed_data_creation": "Transient: TEST book-flow project (deleted in test_zzz_cleanup); TEST_other_artist_token session for cross-artist RBAC (removed in teardown_class). slot_demo_3 flipped to booked during the flow and restored to available at cleanup. Verified via mongo that no residual TEST_* data remains.",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "owner=owner_demo_1785336280476, artist=artist_demo_token (owns proj_demo_1/2/3), staff=staff_demo_token (studio-a), staff_b=TEST_staff_b_token (studio-b). Seed paid payments on proj_demo_2 (both phases); proj_demo_3 no paid record.",
+  "context_for_next_testing_agent": "React route for project detail is /project/:id (singular), NOT /projects/:id. Artist auth via cookie session_token=artist_demo_token on domain vedo-studio-manager.preview.emergentagent.com. Invoice endpoint returns filename 'vedo-invoice-{project_id[:10]}-{phase}.pdf' — for proj_demo_2 that renders as 'vedo-invoice-proj_demo_-{phase}.pdf' (trailing underscore is intentional from the [:10] slice). WaveformPlayer internally creates one <audio> via wavesurfer MediaElement — do NOT assert `audio` count == 0; assert on [data-testid='waveform'] and 'wave-toggle' instead. Fake WAV uploaded to proj_demo_3 is a 44-byte stub — wavesurfer can't decode it (expected).",
+  "rca_of_the_issue": "Uncaught runtime errors from WaveformPlayer: (1) StrictMode double-mount invokes ws.destroy() while ws.load() promise is still pending, raising AbortError; (2) invalid/short WAV bodies (like the seeded stub on proj_demo_3) throw 'Unable to decode audio data' with no handler. Fix by wrapping destroy in try/catch and adding ws.on('error', () => setDecodeFailed(true))."
+}

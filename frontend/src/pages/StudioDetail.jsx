@@ -86,8 +86,22 @@ export default function StudioDetail() {
 
             <div>
               <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-4">Availability</div>
-              <p className="text-sm text-zinc-500 mb-4">Slots posted by the studio. Green = open, Blue = already booked, Red = closed.</p>
-              <SlotManager studioId={studio.studio_id} canEdit={false} />
+              <p className="text-sm text-zinc-500 mb-4">{user?.role === "artist" || !user ? "Green slots are available — click Book to reserve." : "Slots posted by the studio. Green = open, Blue = already booked, Red = closed."}</p>
+              <SlotManager
+                studioId={studio.studio_id}
+                canEdit={false}
+                onBookSlot={(slot) => {
+                  if (!user) { loginWithGoogle(); return; }
+                  const params = new URLSearchParams({
+                    studio_id: studio.studio_id,
+                    slot_id: slot.slot_id,
+                    date: slot.date,
+                    start: slot.start_time,
+                    end: slot.end_time,
+                  });
+                  navigate(`/apply?${params.toString()}`);
+                }}
+              />
             </div>
           </div>
 

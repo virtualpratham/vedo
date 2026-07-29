@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, EmailStr
 from typing import List, Optional, Literal
 from datetime import datetime, timezone, timedelta
 import razorpay
+from invoice_pdf import render_invoice
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -135,6 +136,7 @@ class ProjectCreate(BaseModel):
     notes: Optional[str] = None
     reference_url: Optional[str] = None
     quoted_amount: int  # in INR (rupees)
+    slot_id: Optional[str] = None  # optional: book a specific pre-published slot
 
 class ProjectStatusUpdate(BaseModel):
     status: str
@@ -321,6 +323,15 @@ async def create_project(body: ProjectCreate, user=Depends(get_current_user)):
     project_id = f"proj_{uuid.uuid4().hex[:10]}"
     now = datetime.now(timezone.utc).isoformat()
     total_paise = int(body.quoted_amount) * 100
+    # If artist is booking a specific slot, verify + reserve it
+    booked_slot = None
+    if body.slot_id:
+        slot = await db.studio_slots.find_one({"slot_id": body.slot_id, "studio_id": body.studio_id})
+        if not slot:
+            raise HTTPException(400, "Slot not found for this studio")
+        if slot.get("status") != "available":
+            raise HTTPException(400, "Slot is no longer available")
+        booked_slot = slot
     doc = {
         "project_id": project_id,
         "artist_user_id": user["user_id"],
@@ -339,11 +350,17 @@ async def create_project(body: ProjectCreate, user=Depends(get_current_user)):
         "assigned_staff": None,
         "deliverable_path": None,
         "deliverable_filename": None,
+        "slot_id": body.slot_id,
         "created_at": now,
         "updated_at": now,
         "history": [{"status": "applied", "at": now, "by": user["user_id"], "note": "Application submitted"}],
     }
     await db.projects.insert_one(doc)
+    if booked_slot:
+        await db.studio_slots.update_one(
+            {"slot_id": booked_slot["slot_id"]},
+            {"$set": {"status": "booked", "project_id": project_id, "notes": (booked_slot.get("notes") or "") + f" · booked by {user['name']}"}}
+        )
     doc.pop("_id", None)
     return doc
 
@@ -463,6 +480,21 @@ async def verify_payment(request: Request, user=Depends(get_current_user)):
          "$push": {"history": {"status": new_status, "at": now, "by": user["user_id"], "note": f"Payment received ({pay_rec['phase']})"}}}
     )
     return {"ok": True, "status": new_status}
+
+@api_router.get("/projects/{project_id}/invoice")
+async def get_invoice(project_id: str, phase: str = Query("initial"), user=Depends(get_current_user)):
+    p = await db.projects.find_one({"project_id": project_id}, {"_id": 0})
+    if not p:
+        raise HTTPException(404, "Project not found")
+    ensure_access(user, p)
+    if phase not in ("initial", "final"):
+        raise HTTPException(400, "Invalid phase")
+    payment = await db.payments.find_one({"project_id": project_id, "phase": phase, "status": "paid"}, {"_id": 0})
+    if not payment:
+        raise HTTPException(404, "No paid invoice for that phase")
+    pdf = render_invoice(p, payment)
+    filename = f"vedo-invoice-{project_id[:10]}-{phase}.pdf"
+    return Response(content=pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 # ----------------- Deliverables (WAV upload + stream) -----------------
 @api_router.post("/projects/{project_id}/deliverable")

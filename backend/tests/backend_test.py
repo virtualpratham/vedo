@@ -646,3 +646,174 @@ class TestStudioSlots:
     def test_zzz_cleanup(self):
         for studio_id, sid in TestStudioSlots._created:
             requests.delete(f"{API}/studios/{studio_id}/slots/{sid}", headers=H(OWNER_TOKEN))
+
+
+# ---------------- Iteration 8: Book Slot Flow ----------------
+class TestBookSlot:
+    _created_projects = []
+    _slot_id = "slot_demo_3"  # available at seed; will be restored in cleanup
+    _studio_id = "studio-a"
+
+    def _payload(self, slot_id=None, studio_id=None, title="TEST Book Flow"):
+        return {
+            "title": title,
+            "genre": "Test",
+            "service": "Recording",
+            "studio_id": studio_id or self._studio_id,
+            "session_date": "2026-08-01",
+            "notes": "TEST created by backend_test",
+            "reference_url": "",
+            "quoted_amount": 5000,
+            "slot_id": slot_id,
+        }
+
+    def test_a_book_available_slot_success(self):
+        r = requests.post(f"{API}/projects", headers=H(ARTIST_TOKEN), json=self._payload(slot_id=self._slot_id))
+        assert r.status_code in (200, 201), r.text
+        d = r.json()
+        assert d["slot_id"] == self._slot_id
+        assert d["studio_id"] == self._studio_id
+        assert d["artist_user_id"] == "user_artist_demo"
+        assert "_id" not in d
+        TestBookSlot._created_projects.append(d["project_id"])
+
+        # Slot flipped to booked and linked to project
+        slots = requests.get(f"{API}/studios/{self._studio_id}/slots").json()
+        target = next(s for s in slots if s["slot_id"] == self._slot_id)
+        assert target["status"] == "booked"
+        assert target.get("project_id") == d["project_id"]
+
+    def test_b_reserve_same_slot_400(self):
+        r = requests.post(f"{API}/projects", headers=H(ARTIST_TOKEN), json=self._payload(slot_id=self._slot_id))
+        assert r.status_code == 400
+        detail = r.json().get("detail", "")
+        assert "no longer available" in detail.lower()
+
+    def test_c_slot_wrong_studio_400(self):
+        # slot_demo_3 belongs to studio-a; sending studio-b
+        r = requests.post(f"{API}/projects", headers=H(ARTIST_TOKEN),
+                          json=self._payload(slot_id=self._slot_id, studio_id="studio-b"))
+        assert r.status_code == 400
+        detail = r.json().get("detail", "")
+        assert "not found" in detail.lower()
+
+    def test_d_unknown_slot_400(self):
+        r = requests.post(f"{API}/projects", headers=H(ARTIST_TOKEN),
+                          json=self._payload(slot_id="slot_doesnotexist"))
+        assert r.status_code == 400
+
+    def test_e_no_slot_id_still_works(self):
+        # slot_id is optional; ensure regression pass
+        r = requests.post(f"{API}/projects", headers=H(ARTIST_TOKEN),
+                          json=self._payload(slot_id=None, title="TEST Book Flow no slot"))
+        assert r.status_code in (200, 201), r.text
+        d = r.json()
+        assert d["slot_id"] is None
+        TestBookSlot._created_projects.append(d["project_id"])
+
+    def test_zzz_cleanup(self):
+        """Delete TEST projects and restore slot_demo_3 to available."""
+        try:
+            from pymongo import MongoClient
+            mongo = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))
+            db = mongo["test_database"]
+            for pid in TestBookSlot._created_projects:
+                db.projects.delete_one({"project_id": pid})
+                db.messages.delete_many({"project_id": pid})
+            # Restore slot_demo_3 to available and clear project_id/notes
+            db.studio_slots.update_one(
+                {"slot_id": self._slot_id},
+                {"$set": {"status": "available", "notes": ""}, "$unset": {"project_id": ""}},
+            )
+        except Exception as e:
+            print(f"cleanup warning: {e}")
+
+
+# ---------------- Iteration 8: Invoice PDF ----------------
+class TestInvoice:
+    _extra_artist_token = "TEST_other_artist_token"
+
+    @classmethod
+    def setup_class(cls):
+        # Seed a session for the 'other-artist' user so we can test cross-artist RBAC
+        try:
+            from pymongo import MongoClient
+            from datetime import datetime, timedelta, timezone
+            mongo = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))
+            db = mongo["test_database"]
+            db.user_sessions.update_one(
+                {"session_token": cls._extra_artist_token},
+                {"$set": {
+                    "user_id": "other-artist",
+                    "session_token": cls._extra_artist_token,
+                    "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+                    "created_at": datetime.now(timezone.utc),
+                }},
+                upsert=True,
+            )
+        except Exception as e:
+            print(f"setup_class warning: {e}")
+
+    @classmethod
+    def teardown_class(cls):
+        try:
+            from pymongo import MongoClient
+            mongo = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))
+            mongo["test_database"].user_sessions.delete_one({"session_token": cls._extra_artist_token})
+        except Exception:
+            pass
+
+    def _assert_pdf(self, r, phase):
+        assert r.status_code == 200, r.text
+        assert r.headers["content-type"].startswith("application/pdf")
+        cd = r.headers.get("content-disposition", "")
+        assert "attachment" in cd.lower()
+        assert "proj_demo_2" in cd or ".pdf" in cd
+        assert len(r.content) > 1024
+        assert r.content[:4] == b"%PDF"
+
+    def test_artist_owner_initial_pdf(self):
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=initial", headers=H(ARTIST_TOKEN))
+        self._assert_pdf(r, "initial")
+
+    def test_artist_owner_final_pdf(self):
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=final", headers=H(ARTIST_TOKEN))
+        self._assert_pdf(r, "final")
+
+    def test_owner_can_see_any(self):
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=initial", headers=H(OWNER_TOKEN))
+        self._assert_pdf(r, "initial")
+
+    def test_staff_of_project_studio_can_see(self):
+        # proj_demo_2 is studio-b, STAFF_B_TOKEN is studio-b
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=initial", headers=H(STAFF_B_TOKEN))
+        self._assert_pdf(r, "initial")
+
+    def test_staff_of_other_studio_forbidden(self):
+        # staff_demo is studio-a; proj_demo_2 studio-b
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=initial", headers=H(STAFF_TOKEN))
+        assert r.status_code == 403
+
+    def test_artist_not_owner_forbidden(self):
+        # other-artist requesting artist_demo's project
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=initial", headers=H(self._extra_artist_token))
+        assert r.status_code == 403
+
+    def test_invalid_phase_400(self):
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=xyz", headers=H(ARTIST_TOKEN))
+        assert r.status_code == 400
+
+    def test_unauth_401(self):
+        r = requests.get(f"{API}/projects/proj_demo_2/invoice?phase=initial")
+        assert r.status_code == 401
+
+    def test_no_paid_invoice_404(self):
+        # proj_demo_3 owned by artist_demo but no paid payment record
+        r = requests.get(f"{API}/projects/proj_demo_3/invoice?phase=initial", headers=H(ARTIST_TOKEN))
+        assert r.status_code == 404
+        assert "no paid" in r.json().get("detail", "").lower()
+
+    def test_unknown_project_404(self):
+        r = requests.get(f"{API}/projects/proj_doesnotexist/invoice?phase=initial", headers=H(OWNER_TOKEN))
+        assert r.status_code == 404
+

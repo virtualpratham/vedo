@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { toast } from "sonner";
-import { Plus, Trash, X, CalendarBlank } from "@phosphor-icons/react";
+import { Plus, Trash, X, CalendarBlank, ArrowRight } from "@phosphor-icons/react";
 
 const STATUS = {
   available: { label: "Available", cls: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
@@ -10,7 +10,7 @@ const STATUS = {
   blocked:   { label: "Blocked",   cls: "bg-red-500/20 text-red-400 border-red-500/30" },
 };
 
-export default function SlotManager({ studioId, canEdit = false, compact = false }) {
+export default function SlotManager({ studioId, canEdit = false, compact = false, onBookSlot = null }) {
   const qc = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
@@ -113,6 +113,11 @@ export default function SlotManager({ studioId, canEdit = false, compact = false
                           <Trash size={12} />
                         </button>
                       </div>
+                    )}
+                    {!canEdit && onBookSlot && s.status === "available" && (
+                      <button data-testid={`book-slot-${s.slot_id}`} onClick={() => onBookSlot(s)} className="ml-auto bg-[#E11D48] hover:bg-[#F43F5E] px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+                        Book <ArrowRight size={12} weight="bold" />
+                      </button>
                     )}
                   </div>
                 ))}

@@ -5,8 +5,9 @@ import { api, API } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import DashboardShell from "./DashboardShell";
 import { STATUS_LABEL, STATUS_COLOR, STATUS_ORDER } from "../lib/status";
-import { ArrowLeft, UploadSimple, PaperPlaneTilt, CheckCircle, Waveform, LockKey } from "@phosphor-icons/react";
+import { ArrowLeft, UploadSimple, PaperPlaneTilt, CheckCircle, Waveform, LockKey, DownloadSimple } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import WaveformPlayer from "../components/WaveformPlayer";
 
 export default function ProjectDetail() {
   const { id } = useParams();
@@ -33,6 +34,17 @@ export default function ProjectDetail() {
   const paidRs = (p.paid_paise || 0) / 100;
   const fullyPaid = paidRs >= totalRs;
   const halfPaid = paidRs >= totalRs / 2;
+
+  const downloadInvoice = async (phase) => {
+    try {
+      const res = await api.get(`/projects/${id}/invoice`, { params: { phase }, responseType: "blob" });
+      const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `vedo-invoice-${id.slice(0,10)}-${phase}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    } catch (e) { toast.error(e.response?.status === 404 ? "No invoice yet for this phase" : "Could not download invoice"); }
+  };
 
   return (
     <DashboardShell>
@@ -75,7 +87,7 @@ export default function ProjectDetail() {
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
             {/* Payment card */}
-            <PaymentCard project={p} user={user} halfPaid={halfPaid} fullyPaid={fullyPaid} onPaid={() => qc.invalidateQueries({ queryKey: ["proj", id] })} />
+            <PaymentCard project={p} user={user} halfPaid={halfPaid} fullyPaid={fullyPaid} onPaid={() => qc.invalidateQueries({ queryKey: ["proj", id] })} onDownloadInvoice={downloadInvoice} />
 
             {/* Deliverable */}
             <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
@@ -196,29 +208,11 @@ function AudioPreview({ projectId, filename, artistBlocked }) {
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [projectId]);
 
-  return (
-    <div>
-      <div className="flex items-center gap-3 mb-3">
-        <Waveform weight="duotone" size={20} className="text-[#E11D48]" />
-        <div className="text-sm truncate">{filename}</div>
-        {artistBlocked && <span className="ml-auto flex items-center gap-1 text-[10px] uppercase tracking-widest text-amber-400"><LockKey size={12} /> Preview only</span>}
-      </div>
-      {src ? (
-        <audio
-          data-testid="audio-player"
-          controls
-          controlsList={artistBlocked ? "nodownload noplaybackrate" : ""}
-          onContextMenu={(e) => e.preventDefault()}
-          src={src}
-          className="w-full"
-        />
-      ) : (<div className="text-xs text-zinc-500">Loading audio…</div>)}
-      {artistBlocked && <p className="text-xs text-zinc-500 mt-3">Download unlocks once final 50% payment is complete.</p>}
-    </div>
-  );
+  if (!src) return <div className="text-xs text-zinc-500">Loading audio…</div>;
+  return <WaveformPlayer src={src} artistBlocked={artistBlocked} filename={filename} />;
 }
 
-function PaymentCard({ project, user, halfPaid, fullyPaid, onPaid }) {
+function PaymentCard({ project, user, halfPaid, fullyPaid, onPaid, onDownloadInvoice }) {
   const [loading, setLoading] = useState(false);
 
   const pay = async (phase) => {
@@ -252,12 +246,20 @@ function PaymentCard({ project, user, halfPaid, fullyPaid, onPaid }) {
   if (user.role !== "artist") return null;
   if (fullyPaid) return (
     <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-6">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 mb-4">
         <CheckCircle weight="fill" size={24} className="text-emerald-400" />
         <div>
           <div className="font-display font-bold">Fully paid</div>
           <div className="text-sm text-zinc-400">You can download the deliverable.</div>
         </div>
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <button data-testid="dl-invoice-initial" onClick={() => onDownloadInvoice("initial")} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded flex items-center gap-1.5">
+          <DownloadSimple size={12} weight="bold" /> Invoice 50%
+        </button>
+        <button data-testid="dl-invoice-final" onClick={() => onDownloadInvoice("final")} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded flex items-center gap-1.5">
+          <DownloadSimple size={12} weight="bold" /> Invoice final 50%
+        </button>
       </div>
     </div>
   );

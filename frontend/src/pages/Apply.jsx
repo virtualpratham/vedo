@@ -1,10 +1,10 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { toast } from "sonner";
-import { ArrowLeft, MusicNotes } from "@phosphor-icons/react";
+import { ArrowLeft, MusicNotes, Clock } from "@phosphor-icons/react";
 
 const SERVICES = [
   { id: "recording", label: "Recording", price: 15000 },
@@ -16,14 +16,29 @@ const SERVICES = [
 export default function Apply() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [params] = useSearchParams();
+
   const [form, setForm] = useState({
-    title: "", genre: "", service: "recording", studio_id: "", session_date: "", notes: "", reference_url: "", quoted_amount: 15000,
+    title: "", genre: "", service: "recording",
+    studio_id: params.get("studio_id") || "",
+    session_date: params.get("date") || "",
+    notes: "", reference_url: "", quoted_amount: 15000,
+    slot_id: params.get("slot_id") || "",
   });
   const [submitting, setSubmitting] = useState(false);
 
   const { data: studios = [] } = useQuery({
     queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data,
   });
+
+  // If a slot is pre-selected, fetch it to display a summary
+  const slotSummary = params.get("slot_id") ? {
+    slot_id: params.get("slot_id"),
+    studio_id: params.get("studio_id"),
+    date: params.get("date"),
+    start: params.get("start"),
+    end: params.get("end"),
+  } : null;
 
   const update = (k, v) => setForm({ ...form, [k]: v });
 
@@ -50,6 +65,17 @@ export default function Apply() {
           <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-4">New Application</div>
           <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">Tell us about<br />your project.</h1>
         </div>
+
+        {slotSummary && (
+          <div className="border border-[#E11D48]/30 bg-[#E11D48]/5 rounded-lg p-5 mb-8 flex items-center gap-4">
+            <Clock size={24} weight="fill" className="text-[#E11D48] flex-shrink-0" />
+            <div>
+              <div className="text-xs font-bold uppercase tracking-widest text-[#E11D48] mb-1">Slot reserved for booking</div>
+              <div className="text-sm text-white">{studios.find((s) => s.studio_id === slotSummary.studio_id)?.name || slotSummary.studio_id} · {slotSummary.date && new Date(slotSummary.date + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })} · <span className="font-mono-jb">{slotSummary.start}–{slotSummary.end}</span></div>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={submit} className="space-y-6">
           <Field label="Project title">
             <input data-testid="input-title" required value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Midnight EP" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
@@ -98,7 +124,7 @@ export default function Apply() {
             <textarea data-testid="input-notes" value={form.notes} onChange={(e) => update("notes", e.target.value)} rows={4} placeholder="Tell us about vibe, references, deadlines…" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
           </Field>
           <button data-testid="submit-application-btn" disabled={submitting} type="submit" className="bg-[#E11D48] hover:bg-[#F43F5E] disabled:opacity-50 w-full py-4 rounded-md font-semibold transition-all active:scale-95">
-            {submitting ? "Submitting…" : "Submit application →"}
+            {submitting ? "Submitting…" : slotSummary ? "Confirm slot & submit →" : "Submit application →"}
           </button>
         </form>
       </div>
