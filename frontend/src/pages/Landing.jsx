@@ -39,10 +39,9 @@ export default function Landing() {
             <span className="font-display font-black tracking-tight text-lg">VEDO<span className="text-[#E11D48]">.</span>RECORDS</span>
           </Link>
           <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400 font-display">
-            <a href="#services" className="hover:text-white transition-colors">Services</a>
-            <a href="#studios" className="hover:text-white transition-colors">Studios</a>
-            <a href="#work" className="hover:text-white transition-colors">Work</a>
-            <a href="#contact" className="hover:text-white transition-colors">Contact</a>
+            <a data-testid="nav-services" href="#services" className="hover:text-white transition-colors">Services</a>
+            <a data-testid="nav-studios" href="#studios" className="hover:text-white transition-colors">Studios</a>
+            <a data-testid="nav-contact" href="#contact" className="hover:text-white transition-colors">Contact</a>
           </div>
           <div className="flex items-center gap-3">
             {user ? (
