@@ -40,6 +40,7 @@ export default function Landing() {
           </Link>
           <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400 font-display">
             <a href="#services" className="hover:text-white transition-colors">Services</a>
+            <a href="#studios" className="hover:text-white transition-colors">Studios</a>
             <a href="#work" className="hover:text-white transition-colors">Work</a>
             <a href="#contact" className="hover:text-white transition-colors">Contact</a>
           </div>
@@ -75,11 +76,11 @@ export default function Landing() {
               <button data-testid="hero-apply-btn" onClick={() => user ? navigate("/apply") : loginWithGoogle()} className="group bg-[#E11D48] hover:bg-[#F43F5E] px-8 py-4 rounded-md font-semibold flex items-center gap-3 transition-all active:scale-95">
                 Start a project <ArrowRight weight="bold" size={18} className="group-hover:translate-x-1 transition-transform" />
               </button>
-              <a href="#services" className="text-white/80 hover:text-white px-6 py-4 flex items-center gap-2 group">
+              <a href="#studios" className="text-white/80 hover:text-white px-6 py-4 flex items-center gap-2 group">
                 <span className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center group-hover:border-[#E11D48] group-hover:bg-[#E11D48] transition-colors">
                   <Play weight="fill" size={14} />
                 </span>
-                Explore services
+                Explore studios
               </a>
             </div>
           </div>
@@ -113,6 +114,30 @@ export default function Landing() {
                 <s.icon weight="duotone" size={40} className="text-[#E11D48] mb-8" />
                 <h3 className="font-display font-bold text-2xl mb-3">{s.name}</h3>
                 <p className="text-zinc-500 text-sm leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Studios */}
+      <section id="studios" className="py-24 lg:py-32 border-t border-white/5">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
+          <div className="mb-16">
+            <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-4">02 — Studios</div>
+            <h2 className="font-display font-black text-4xl sm:text-5xl lg:text-6xl tracking-tighter">Three rooms.<br />One standard.</h2>
+          </div>
+          <div className="grid lg:grid-cols-3 gap-6">
+            {studios.map((s, i) => (
+              <div key={s.studio_id} data-testid={`studio-card-${i}`} className="group relative overflow-hidden rounded-xl border border-white/10 bg-[#0F0F14] hover:border-[#E11D48]/50 transition-colors">
+                <div className="aspect-[4/5] overflow-hidden">
+                  <img src={s.image_url} alt={s.name} className="w-full h-full object-cover opacity-70 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700" />
+                </div>
+                <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black via-black/70 to-transparent">
+                  <div className="text-xs font-bold tracking-[0.2em] uppercase text-[#E11D48] mb-2">{s.location}</div>
+                  <h3 className="font-display font-bold text-2xl mb-2">{s.name}</h3>
+                  <p className="text-zinc-400 text-sm">{s.description}</p>
+                </div>
               </div>
             ))}
           </div>
