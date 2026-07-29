@@ -1,0 +1,105 @@
+{
+  "theme": "dark",
+  "archetype": "LUXURY_PERFORMANCE_HYBRID",
+  "description": "A cinematic, dark, and highly professional aesthetic. It merges the mystery of high-end recording studios (deep obsidian, moody grain) with functional precision for dashboards (high contrast, clear data mapping).",
+  "colors": {
+    "background": "#05050A",
+    "surface": "#0F0F14",
+    "surface_elevated": "#1A1A24",
+    "primary": "#E11D48",
+    "primary_hover": "#F43F5E",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#A1A1AA",
+    "border": "rgba(255, 255, 255, 0.1)",
+    "success": "#10B981",
+    "warning": "#F59E0B",
+    "info": "#3B82F6"
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Outfit, sans-serif",
+      "body": "Manrope, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "guidelines": {
+      "h1": "text-5xl sm:text-6xl font-black tracking-tighter leading-none text-white",
+      "h2": "text-3xl sm:text-4xl font-bold tracking-tight text-white",
+      "h3": "text-xl sm:text-2xl font-semibold tracking-tight text-white",
+      "body": "text-base font-normal leading-relaxed text-zinc-400",
+      "label": "text-xs font-bold uppercase tracking-[0.2em] text-zinc-500",
+      "mono_stats": "font-mono text-sm tracking-tight text-zinc-300"
+    }
+  },
+  "layouts": {
+    "marketing_page": {
+      "type": "bento_tetris_hybrid",
+      "rules": [
+        "Hero section uses a full-screen or massive height background image with bg-black/50 overlay. Text must NOT be centered; align it to the bottom-left of the hero container.",
+        "Use generous padding (py-24 to py-32) for sections.",
+        "Studio Showcase uses Mode A Tetris grid. Images must span differently to create asymmetry.",
+        "Testimonials or artist roster should use a very slow continuous marquee (react-fast-marquee)."
+      ]
+    },
+    "dashboards": {
+      "type": "high_density_grid",
+      "rules": [
+        "Sidebar navigation is strictly left-aligned, border-r border-white/10, using 14px text and Phosphor icons.",
+        "Widgets must use border-collapse style or strict 1px borders with NO shadow. Corner radius max 8px.",
+        "Workflow visualization uses a stepped progress timeline.",
+        "Payment UI highlights 50/50 split prominently."
+      ]
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#E11D48] text-white hover:bg-[#F43F5E] rounded-md px-6 py-3 font-semibold transition-colors duration-200",
+      "secondary": "bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:text-white rounded-md px-6 py-3 font-medium transition-colors duration-200",
+      "ghost": "text-zinc-400 hover:text-white hover:bg-white/5 rounded-md px-4 py-2 transition-colors duration-200"
+    },
+    "cards": {
+      "marketing": "bg-[#0F0F14] border border-white/10 p-8 rounded-xl relative overflow-hidden group",
+      "dashboard": "bg-[#0F0F14] border border-white/10 p-6 rounded-lg flex flex-col"
+    },
+    "inputs": {
+      "default": "bg-[#05050A] border border-white/10 rounded-md px-4 py-3 text-white focus:border-[#E11D48] focus:ring-1 focus:ring-[#E11D48] transition-all"
+    },
+    "surfaces": {
+      "glass": "backdrop-blur-xl bg-black/60 border-b border-white/10",
+      "player_bar": "fixed bottom-0 left-0 right-0 backdrop-blur-2xl bg-[#0F0F14]/90 border-t border-white/10 p-4 z-50 flex items-center justify-between"
+    }
+  },
+  "motion": {
+    "hover_states": "All buttons and interactive cards must have scale transitions (active:scale-95) and slight brightness/opacity adjustments.",
+    "page_transitions": "Fade-in with slight upward translation for main content blocks.",
+    "accessibility": "Respect prefers-reduced-motion."
+  },
+  "media": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1518972559570-7cc1309f3229?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHw0fHxyZWNvcmRpbmclMjBzdHVkaW8lMjBjb25zb2xlfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85",
+      "description": "Mixing console for main hero marketing section."
+    },
+    "studio_1": {
+      "url": "https://images.pexels.com/photos/5749202/pexels-photo-5749202.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Vedo Studio A - The main mixing room."
+    },
+    "studio_2": {
+      "url": "https://images.unsplash.com/photo-1627407660893-fe01f60d44c4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHw0fHxtdXNpYyUyMHByb2R1Y2VyJTIwc3R1ZGlvfGVufDB8fHx8MTc4NTMwMTcwMXww&ixlib=rb-4.1.0&q=85",
+      "description": "Vedo Studio B - Production suite."
+    },
+    "artist_singing": {
+      "url": "https://images.unsplash.com/photo-1526218626217-dc65a29bb444?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxtdXNpYyUyMGFydGlzdCUyMHNpbmdpbmclMjBtaWNyb3Bob25lfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85",
+      "description": "Vocal recording session for portfolio."
+    }
+  },
+  "universal_guidelines_for_main_agent": [
+    "No generic centered layouts. Use severe left alignment for content to create tension.",
+    "Do NOT use Space Grotesk or Inter. Use Outfit and Manrope.",
+    "Ensure dark mode is applied universally. Do NOT build a light theme toggle. The theme is strictly dark.",
+    "Implement Google OAuth login button prominently in the nav and hero.",
+    "Implement robust dashboard logic for 3 roles: Artist, Staff, Owner. Use Shadcn Tabs or separate routes to handle this.",
+    "In Artist dashboard, implement a sticky audio player at the bottom for previewing WAVs (no download button).",
+    "Project status workflow must be visually distinct: Applied > Payment Pending > In-Progress > Mixing > Mastering > Review > Paid > Delivered.",
+    "Add data-testid attributes to all buttons, links, and forms.",
+    "Install and use @phosphor-icons/react for all iconography."
+  ]
+}
