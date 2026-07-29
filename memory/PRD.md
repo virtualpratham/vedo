@@ -48,7 +48,10 @@ Client "Vedo Records" (owner: virtualpratham@gmail.com) runs 3 recording studios
 - 72/72 backend pytest pass sequentially; 18 new tests (prospects/slots/studio detail) also pass under xdist.
 - Frontend 100% across 7 iterations. Pre-existing xdist race in `TestProjectsStudioScoped` documented — not a production bug.
 
-## Backlog
+### 2026-02-01 · P2 features: Book slot · Waveform · Invoice PDF
+- **Book this slot** — public studio detail page now shows a "Book" button on every `available` slot. Signed-in artists → `/apply?studio_id=…&slot_id=…&date=…&start=…&end=…` with a "Slot reserved for booking" banner and prefilled studio/date. Backend `POST /api/projects` accepts optional `slot_id`; verifies status=available and atomically marks the slot booked + links `project_id`.
+- **Waveform visualisation** — new `WaveformPlayer` component (wavesurfer.js) replaces native audio in project detail. Custom red progress on white waveform, play/pause button, current/total time, download-prevention for artists until fully paid.
+- **Invoice PDF** — new `GET /api/projects/{id}/invoice?phase=initial|final` returns a branded PDF (reportlab). Artists see "Invoice" download links on each paid phase card + a "Fully paid" block with both invoices. RBAC: artist owner, staff of studio, or owner only.
 - P0: Owner to add real `RAZORPAY_KEY_ID`+`SECRET` to enable live payments.
 - P1: Resend email invites for pre-provisioned staff (auto "you've been invited" email).
 - P1: Automatic email notifications (application received, deliverable ready, payment received).
