@@ -24,7 +24,12 @@ Client "Vedo Records" (owner: virtualpratham@gmail.com) runs 3 recording studios
 - Threaded messaging, Razorpay 50/50 checkout
 - 100% backend test pass
 
-### 2026-02-01 · Studio-scoped staff access
+### 2026-02-01 · Owner adds staff directly from admin
+- New backend endpoint: `POST /api/staff` (owner) — pre-provisions a staff user with email + name + studio_id. When the invited engineer later signs in with Google using that email, they inherit the pre-set role & studio automatically.
+- Duplicates handled: if the email already exists, the user is promoted to staff and studio_id is updated.
+- Frontend: `/admin/staff` now has an **Add staff** button → inline form with name / email / studio dropdown → invite in one click.
+- Invited users are visually marked with an "Invited" badge until they complete their first Google sign-in.
+- Fixed a small race where studio/role dropdowns rendered stale before async studio list loaded — switched to controlled `value` prop.
 - New concept: **one studio login per studio** (Studio A/B/C). Anyone from that studio can use it.
 - `PATCH /api/users/{id}/studio` (owner-only) assigns a staff user to exactly one studio.
 - `list_projects` / `get_project` / `deliverable` / `stream` / `messages` / `status update` all use single `can_access_project()` helper:

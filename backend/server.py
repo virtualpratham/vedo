@@ -153,6 +153,11 @@ class StudioIn(BaseModel):
     description: Optional[str] = None
     image_url: Optional[str] = None
 
+class StaffCreate(BaseModel):
+    email: EmailStr
+    name: str
+    studio_id: Optional[str] = None
+
 # ----------------- Auth Endpoints -----------------
 @api_router.post("/auth/session")
 async def process_session(request: Request, response: Response):
@@ -247,6 +252,32 @@ async def list_users(role: Optional[str] = None, user=Depends(require_role("owne
         q["role"] = role
     items = await db.users.find(q, {"_id": 0}).to_list(500)
     return items
+
+@api_router.post("/staff")
+async def create_staff(body: StaffCreate, owner=Depends(require_role("owner"))):
+    """Pre-provision a staff user. They will be able to log in with Google using this email
+    and land straight in their assigned studio (no manual promotion needed)."""
+    email = body.email.lower().strip()
+    if body.studio_id:
+        studio = await db.studios.find_one({"studio_id": body.studio_id})
+        if not studio:
+            raise HTTPException(400, "Studio not found")
+    existing = await db.users.find_one({"email": email})
+    if existing:
+        # If already exists, just upgrade role + studio
+        await db.users.update_one(
+            {"user_id": existing["user_id"]},
+            {"$set": {"role": "staff", "studio_id": body.studio_id, "name": body.name,
+                      "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        return {"ok": True, "user_id": existing["user_id"], "existing": True}
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+    await db.users.insert_one({
+        "user_id": user_id, "email": email, "name": body.name, "picture": "",
+        "role": "staff", "studio_id": body.studio_id,
+        "invited": True, "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return {"ok": True, "user_id": user_id, "existing": False}
 
 @api_router.patch("/users/{user_id}/role")
 async def update_role(user_id: str, body: dict, user=Depends(require_role("owner"))):
