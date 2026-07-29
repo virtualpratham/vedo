@@ -453,3 +453,196 @@ class TestPortfolio:
     def test_delete_unknown_404(self):
         r = requests.delete(f"{API}/portfolio/work_doesnotexist", headers=H(OWNER_TOKEN))
         assert r.status_code == 404
+
+
+
+# ---------------- Iteration 7: Prospects (public lead capture) ----------------
+class TestProspects:
+    _created_ids = []
+
+    def test_create_public_no_auth(self):
+        payload = {"name": "TEST_Prospect", "email": "test_prospect@example.com", "phone": "555-1", "message": "hello"}
+        r = requests.post(f"{API}/prospects", json=payload)
+        assert r.status_code in (200, 201), r.text
+        d = r.json()
+        assert d["prospect_id"].startswith("lead_")
+        assert d["contacted"] is False
+        assert d["email"] == payload["email"]
+        assert d["name"] == payload["name"]
+        assert "_id" not in d
+        assert "created_at" in d
+        TestProspects._created_ids.append(d["prospect_id"])
+
+    def test_create_invalid_email_422(self):
+        r = requests.post(f"{API}/prospects", json={"name": "x", "email": "not-an-email"})
+        assert r.status_code == 422
+
+    def test_list_owner_only(self):
+        assert requests.get(f"{API}/prospects").status_code == 401
+        assert requests.get(f"{API}/prospects", headers=H(ARTIST_TOKEN)).status_code == 403
+        assert requests.get(f"{API}/prospects", headers=H(STAFF_TOKEN)).status_code == 403
+        r = requests.get(f"{API}/prospects", headers=H(OWNER_TOKEN))
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list)
+        ids = [p["prospect_id"] for p in data]
+        assert "lead_demo_1" in ids
+        assert "lead_demo_2" in ids
+        for p in data:
+            assert "_id" not in p
+
+    def test_patch_contacted_owner_only(self):
+        # Create one to mutate
+        r = requests.post(f"{API}/prospects", json={"name": "TEST_Mark", "email": "mark@example.com"})
+        pid = r.json()["prospect_id"]
+        TestProspects._created_ids.append(pid)
+
+        assert requests.patch(f"{API}/prospects/{pid}", headers=H(ARTIST_TOKEN), json={"contacted": True}).status_code == 403
+        assert requests.patch(f"{API}/prospects/{pid}", headers=H(STAFF_TOKEN), json={"contacted": True}).status_code == 403
+
+        r = requests.patch(f"{API}/prospects/{pid}", headers=H(OWNER_TOKEN), json={"contacted": True})
+        assert r.status_code == 200
+        # Verify persisted
+        lst = requests.get(f"{API}/prospects", headers=H(OWNER_TOKEN)).json()
+        target = next(p for p in lst if p["prospect_id"] == pid)
+        assert target["contacted"] is True
+
+    def test_delete_owner_only_and_unknown_404(self):
+        r = requests.post(f"{API}/prospects", json={"name": "TEST_Del", "email": "del@example.com"})
+        pid = r.json()["prospect_id"]
+
+        assert requests.delete(f"{API}/prospects/{pid}", headers=H(ARTIST_TOKEN)).status_code == 403
+        assert requests.delete(f"{API}/prospects/{pid}", headers=H(STAFF_TOKEN)).status_code == 403
+
+        r = requests.delete(f"{API}/prospects/{pid}", headers=H(OWNER_TOKEN))
+        assert r.status_code == 200
+        # Confirm gone
+        lst = requests.get(f"{API}/prospects", headers=H(OWNER_TOKEN)).json()
+        assert pid not in [p["prospect_id"] for p in lst]
+
+        r = requests.delete(f"{API}/prospects/lead_doesnotexist", headers=H(OWNER_TOKEN))
+        assert r.status_code == 404
+
+    def test_zzz_cleanup(self):
+        for pid in TestProspects._created_ids:
+            requests.delete(f"{API}/prospects/{pid}", headers=H(OWNER_TOKEN))
+
+
+# ---------------- Iteration 7: Studio detail ----------------
+class TestStudioDetail:
+    def test_get_studio_public(self):
+        r = requests.get(f"{API}/studios/studio-a")
+        assert r.status_code == 200
+        d = r.json()
+        assert d["studio_id"] == "studio-a"
+        assert d["name"] == "Vedo Studio A"
+        assert d["location"] == "Varanasi"
+        assert "_id" not in d
+
+    def test_get_studio_unknown_404(self):
+        r = requests.get(f"{API}/studios/studio-nope")
+        assert r.status_code == 404
+
+
+# ---------------- Iteration 7: Studio slots ----------------
+class TestStudioSlots:
+    _created = []  # (studio_id, slot_id)
+
+    def test_list_public_seeded(self):
+        r = requests.get(f"{API}/studios/studio-a/slots")
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list)
+        assert len(data) >= 3
+        for s in data:
+            assert s["studio_id"] == "studio-a"
+            assert "_id" not in s
+
+        r = requests.get(f"{API}/studios/studio-b/slots")
+        assert r.status_code == 200
+        assert len(r.json()) >= 1
+
+    def test_list_date_range_filter(self):
+        # Fetch all, then use a narrow range that excludes them
+        r = requests.get(f"{API}/studios/studio-a/slots", params={"from": "1999-01-01", "to": "1999-12-31"})
+        assert r.status_code == 200
+        assert r.json() == []
+
+    def test_create_slot_owner(self):
+        payload = {"date": "2099-01-15", "start_time": "10:00", "end_time": "12:00", "status": "available", "notes": "TEST"}
+        r = requests.post(f"{API}/studios/studio-a/slots", headers=H(OWNER_TOKEN), json=payload)
+        assert r.status_code in (200, 201), r.text
+        d = r.json()
+        assert d["slot_id"].startswith("slot_")
+        assert d["studio_id"] == "studio-a"
+        assert d["date"] == "2099-01-15"
+        assert d["status"] == "available"
+        TestStudioSlots._created.append(("studio-a", d["slot_id"]))
+
+    def test_create_slot_staff_own_studio(self):
+        # staff_demo -> studio-a
+        payload = {"date": "2099-02-01", "start_time": "09:00", "end_time": "11:00", "status": "booked"}
+        r = requests.post(f"{API}/studios/studio-a/slots", headers=H(STAFF_TOKEN), json=payload)
+        assert r.status_code in (200, 201), r.text
+        d = r.json()
+        TestStudioSlots._created.append(("studio-a", d["slot_id"]))
+
+    def test_create_slot_staff_other_studio_403(self):
+        payload = {"date": "2099-02-02", "start_time": "09:00", "end_time": "11:00"}
+        r = requests.post(f"{API}/studios/studio-c/slots", headers=H(STAFF_TOKEN), json=payload)
+        assert r.status_code == 403
+
+    def test_create_slot_artist_403(self):
+        payload = {"date": "2099-02-03", "start_time": "09:00", "end_time": "11:00"}
+        r = requests.post(f"{API}/studios/studio-a/slots", headers=H(ARTIST_TOKEN), json=payload)
+        assert r.status_code == 403
+
+    def test_create_slot_invalid_status_400(self):
+        payload = {"date": "2099-03-01", "start_time": "09:00", "end_time": "10:00", "status": "bogus"}
+        r = requests.post(f"{API}/studios/studio-a/slots", headers=H(OWNER_TOKEN), json=payload)
+        assert r.status_code == 400
+
+    def test_create_slot_unknown_studio_404(self):
+        payload = {"date": "2099-03-01", "start_time": "09:00", "end_time": "10:00"}
+        r = requests.post(f"{API}/studios/studio-nope/slots", headers=H(OWNER_TOKEN), json=payload)
+        assert r.status_code == 404
+
+    def test_patch_and_delete_slot(self):
+        # create
+        r = requests.post(f"{API}/studios/studio-a/slots", headers=H(OWNER_TOKEN),
+                          json={"date": "2099-04-01", "start_time": "10:00", "end_time": "11:00"})
+        sid = r.json()["slot_id"]
+
+        # patch by owner
+        r = requests.patch(f"{API}/studios/studio-a/slots/{sid}", headers=H(OWNER_TOKEN),
+                           json={"status": "booked", "notes": "TEST_updated"})
+        assert r.status_code == 200
+
+        # verify
+        lst = requests.get(f"{API}/studios/studio-a/slots").json()
+        target = next(s for s in lst if s["slot_id"] == sid)
+        assert target["status"] == "booked"
+        assert target["notes"] == "TEST_updated"
+
+        # patch by artist forbidden
+        r = requests.patch(f"{API}/studios/studio-a/slots/{sid}", headers=H(ARTIST_TOKEN), json={"status": "available"})
+        assert r.status_code == 403
+
+        # invalid status
+        r = requests.patch(f"{API}/studios/studio-a/slots/{sid}", headers=H(OWNER_TOKEN), json={"status": "bogus"})
+        assert r.status_code == 400
+
+        # delete forbidden for artist/staff-of-other-studio
+        assert requests.delete(f"{API}/studios/studio-a/slots/{sid}", headers=H(ARTIST_TOKEN)).status_code == 403
+
+        # delete by owner
+        r = requests.delete(f"{API}/studios/studio-a/slots/{sid}", headers=H(OWNER_TOKEN))
+        assert r.status_code == 200
+
+        # delete unknown
+        r = requests.delete(f"{API}/studios/studio-a/slots/slot_doesnotexist", headers=H(OWNER_TOKEN))
+        assert r.status_code == 404
+
+    def test_zzz_cleanup(self):
+        for studio_id, sid in TestStudioSlots._created:
+            requests.delete(f"{API}/studios/{studio_id}/slots/{sid}", headers=H(OWNER_TOKEN))

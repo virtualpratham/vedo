@@ -164,6 +164,19 @@ class PortfolioIn(BaseModel):
     year: Optional[int] = None
     image_url: Optional[str] = None
 
+class ProspectIn(BaseModel):
+    name: str
+    email: EmailStr
+    phone: Optional[str] = None
+    message: Optional[str] = None
+
+class SlotIn(BaseModel):
+    date: str  # YYYY-MM-DD
+    start_time: str  # HH:MM (24h)
+    end_time: str
+    status: Optional[str] = "available"  # available | booked | blocked
+    notes: Optional[str] = None
+
 # ----------------- Auth Endpoints -----------------
 @api_router.post("/auth/session")
 async def process_session(request: Request, response: Response):
@@ -242,6 +255,13 @@ async def seed_studios():
 async def list_studios():
     items = await db.studios.find({}, {"_id": 0}).to_list(100)
     return items
+
+@api_router.get("/studios/{studio_id}")
+async def get_studio(studio_id: str):
+    s = await db.studios.find_one({"studio_id": studio_id}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "Studio not found")
+    return s
 
 @api_router.post("/studios")
 async def create_studio(body: StudioIn, user=Depends(require_role("owner"))):
@@ -552,6 +572,104 @@ async def delete_portfolio_item(item_id: str, owner=Depends(require_role("owner"
     res = await db.portfolio.delete_one({"item_id": item_id})
     if res.deleted_count == 0:
         raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+# ----------------- Prospects (public lead capture) -----------------
+@api_router.post("/prospects")
+async def create_prospect(body: ProspectIn):
+    doc = body.model_dump()
+    doc["prospect_id"] = f"lead_{uuid.uuid4().hex[:10]}"
+    doc["contacted"] = False
+    doc["notes"] = ""
+    doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    await db.prospects.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/prospects")
+async def list_prospects(owner=Depends(require_role("owner"))):
+    items = await db.prospects.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return items
+
+@api_router.patch("/prospects/{prospect_id}")
+async def update_prospect(prospect_id: str, body: dict, owner=Depends(require_role("owner"))):
+    fields = {k: body[k] for k in ("contacted", "notes") if k in body}
+    if not fields:
+        raise HTTPException(400, "Nothing to update")
+    res = await db.prospects.update_one({"prospect_id": prospect_id}, {"$set": fields})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+@api_router.delete("/prospects/{prospect_id}")
+async def delete_prospect(prospect_id: str, owner=Depends(require_role("owner"))):
+    res = await db.prospects.delete_one({"prospect_id": prospect_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+# ----------------- Studio slots -----------------
+def _can_manage_studio(user, studio_id: str) -> bool:
+    if user["role"] == "owner":
+        return True
+    if user["role"] == "staff" and user.get("studio_id") == studio_id:
+        return True
+    return False
+
+VALID_SLOT_STATUS = {"available", "booked", "blocked"}
+
+@api_router.get("/studios/{studio_id}/slots")
+async def list_slots(studio_id: str, from_date: Optional[str] = Query(None, alias="from"), to_date: Optional[str] = Query(None, alias="to")):
+    q = {"studio_id": studio_id}
+    date_q = {}
+    if from_date:
+        date_q["$gte"] = from_date
+    if to_date:
+        date_q["$lte"] = to_date
+    if date_q:
+        q["date"] = date_q
+    items = await db.studio_slots.find(q, {"_id": 0}).sort([("date", 1), ("start_time", 1)]).to_list(1000)
+    return items
+
+@api_router.post("/studios/{studio_id}/slots")
+async def create_slot(studio_id: str, body: SlotIn, user=Depends(get_current_user)):
+    if not _can_manage_studio(user, studio_id):
+        raise HTTPException(403, "Forbidden")
+    studio = await db.studios.find_one({"studio_id": studio_id})
+    if not studio:
+        raise HTTPException(404, "Studio not found")
+    if body.status not in VALID_SLOT_STATUS:
+        raise HTTPException(400, "Invalid status")
+    doc = body.model_dump()
+    doc["slot_id"] = f"slot_{uuid.uuid4().hex[:10]}"
+    doc["studio_id"] = studio_id
+    doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    doc["created_by"] = user["user_id"]
+    await db.studio_slots.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.patch("/studios/{studio_id}/slots/{slot_id}")
+async def update_slot(studio_id: str, slot_id: str, body: dict, user=Depends(get_current_user)):
+    if not _can_manage_studio(user, studio_id):
+        raise HTTPException(403, "Forbidden")
+    fields = {k: body[k] for k in ("date", "start_time", "end_time", "status", "notes") if k in body}
+    if not fields:
+        raise HTTPException(400, "Nothing to update")
+    if "status" in fields and fields["status"] not in VALID_SLOT_STATUS:
+        raise HTTPException(400, "Invalid status")
+    res = await db.studio_slots.update_one({"slot_id": slot_id, "studio_id": studio_id}, {"$set": fields})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Slot not found")
+    return {"ok": True}
+
+@api_router.delete("/studios/{studio_id}/slots/{slot_id}")
+async def delete_slot(studio_id: str, slot_id: str, user=Depends(get_current_user)):
+    if not _can_manage_studio(user, studio_id):
+        raise HTTPException(403, "Forbidden")
+    res = await db.studio_slots.delete_one({"slot_id": slot_id, "studio_id": studio_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Slot not found")
     return {"ok": True}
 
 # ----------------- Owner Stats -----------------

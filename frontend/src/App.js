@@ -10,6 +10,7 @@ import Dashboard from "@/pages/Dashboard";
 import Apply from "@/pages/Apply";
 import ProjectDetail from "@/pages/ProjectDetail";
 import StudioDashboard from "@/pages/StudioDashboard";
+import StudioDetail from "@/pages/StudioDetail";
 import AdminLayout from "@/pages/admin/AdminLayout";
 import AdminOverview from "@/pages/admin/Overview";
 import AdminProjects from "@/pages/admin/Projects";
@@ -17,6 +18,7 @@ import AdminUsers from "@/pages/admin/Users";
 import AdminStudios from "@/pages/admin/Studios";
 import AdminPayments from "@/pages/admin/Payments";
 import AdminPortfolio from "@/pages/admin/Portfolio";
+import AdminProspects from "@/pages/admin/Prospects";
 
 function AppRouter() {
   const location = useLocation();
@@ -24,6 +26,7 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/studios/:id" element={<StudioDetail />} />
       <Route path="/dashboard" element={<Protected><RoleRedirect><Dashboard /></RoleRedirect></Protected>} />
       <Route path="/apply" element={<Protected role="artist"><Apply /></Protected>} />
       <Route path="/project/:id" element={<Protected><ProjectDetail /></Protected>} />
@@ -35,6 +38,7 @@ function AppRouter() {
         <Route path="staff" element={<AdminUsers role="staff" title="Staff & engineers" description="Team members who can be assigned to projects." />} />
         <Route path="studios" element={<AdminStudios />} />
         <Route path="work" element={<AdminPortfolio />} />
+        <Route path="prospects" element={<AdminProspects />} />
         <Route path="payments" element={<AdminPayments />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

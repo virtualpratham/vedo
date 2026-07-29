@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api, logout } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { STATUS_LABEL, STATUS_COLOR } from "../lib/status";
-import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle } from "@phosphor-icons/react";
+import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank } from "@phosphor-icons/react";
+import SlotManager from "../components/SlotManager";
 
 export default function StudioDashboard() {
   const { user, setUser } = useAuth();
@@ -29,9 +30,12 @@ export default function StudioDashboard() {
         </Link>
         <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#E11D48] mb-8">Studio console</div>
         <nav className="flex flex-col gap-1 text-sm">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-white/10 text-white">
+          <a href="#projects" className="flex items-center gap-3 px-3 py-2 rounded-md bg-white/10 text-white">
             <Waveform size={18} weight="duotone" /> Projects
-          </div>
+          </a>
+          <a href="#slots" className="flex items-center gap-3 px-3 py-2 rounded-md text-zinc-400 hover:text-white hover:bg-white/5">
+            <CalendarBlank size={18} weight="duotone" /> Slots
+          </a>
         </nav>
         <div className="mt-auto pt-6 border-t border-white/10">
           <Link to="/" className="flex items-center gap-2 text-xs text-zinc-500 hover:text-white mb-3">
@@ -69,6 +73,17 @@ export default function StudioDashboard() {
 
             <ProjectSection title="Active" projects={active} navigate={navigate} />
             {done.length > 0 && <div className="mt-10"><ProjectSection title="Delivered" projects={done} navigate={navigate} /></div>}
+
+            <section id="slots" className="mt-12 border-t border-white/10 pt-10">
+              <div className="mb-6">
+                <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-2 flex items-center gap-2">
+                  <CalendarBlank size={14} weight="fill" /> Schedule
+                </div>
+                <h2 className="font-display font-bold text-2xl tracking-tight">{myStudio.name} slots</h2>
+                <p className="text-zinc-500 text-sm mt-1">Post availability so artists know when the studio is open. Mark blocked hours to hide the studio from bookings.</p>
+              </div>
+              <SlotManager studioId={myStudio.studio_id} canEdit={true} />
+            </section>
           </>
         )}
       </main>

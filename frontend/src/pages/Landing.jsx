@@ -1,10 +1,11 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Marquee from "react-fast-marquee";
-import { MicrophoneStage, WaveSquare, VinylRecord, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo } from "@phosphor-icons/react";
+import { MicrophoneStage, WaveSquare, VinylRecord, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { toast } from "sonner";
 
 // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 function loginWithGoogle() {
@@ -124,6 +125,51 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* How it works */}
+      <section id="how" className="py-24 lg:py-32 border-t border-white/5">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
+          <div className="mb-16">
+            <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-4">02 — How it works</div>
+            <h2 className="font-display font-black text-4xl sm:text-5xl lg:text-6xl tracking-tighter">From apply<br />to master, in 5 steps.</h2>
+          </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6">
+            {[
+              { n: "01", t: "Apply", d: "Pick a studio, tell us about the project, and get an instant quote." },
+              { n: "02", t: "Pay 50%", d: "Lock your slot with a 50% deposit. Card, UPI, netbanking — all via Razorpay." },
+              { n: "03", t: "We create", d: "An engineer at your studio starts working. Chat directly through the dashboard." },
+              { n: "04", t: "Preview", d: "Listen to your track in-app. No downloads until you're happy and paid up." },
+              { n: "05", t: "Delivered", d: "Pay the final 50% and download your WAV master. Yours to release." },
+            ].map((s, i) => (
+              <div key={i} className="relative">
+                <div className="font-mono-jb text-xs text-[#E11D48] mb-3">{s.n}</div>
+                <div className="font-display font-bold text-xl mb-2">{s.t}</div>
+                <p className="text-sm text-zinc-500 leading-relaxed">{s.d}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Stats */}
+      <section className="py-16 border-t border-white/5">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xl overflow-hidden">
+            {[
+              { k: "3", u: "Studios", d: "Varanasi · Patna · Delhi" },
+              { k: "500+", u: "Sessions", d: "Recorded, mixed, mastered" },
+              { k: "48h", u: "Turnaround", d: "From booking to first cut" },
+              { k: "100%", u: "Ownership", d: "Your masters, your rights" },
+            ].map((s, i) => (
+              <div key={i} className="bg-[#0F0F14] p-8 lg:p-10">
+                <div className="font-display font-black text-4xl lg:text-5xl text-white mb-2">{s.k}</div>
+                <div className="text-sm font-bold uppercase tracking-widest text-[#E11D48] mb-1">{s.u}</div>
+                <div className="text-xs text-zinc-500">{s.d}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Studios */}
       <section id="studios" className="py-24 lg:py-32 border-t border-white/5">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
@@ -134,14 +180,19 @@ export default function Landing() {
           <div className="grid lg:grid-cols-3 gap-6">
             {studios.map((s, i) => (
               <div key={s.studio_id} data-testid={`studio-card-${i}`} className="group relative overflow-hidden rounded-xl border border-white/10 bg-[#0F0F14] hover:border-[#E11D48]/50 transition-colors">
+                <Link to={`/studios/${s.studio_id}`} className="block">
                 <div className="aspect-[4/5] overflow-hidden">
                   <img src={s.image_url} alt={s.name} className="w-full h-full object-cover opacity-70 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700" />
                 </div>
                 <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black via-black/70 to-transparent">
                   <div className="text-xs font-bold tracking-[0.2em] uppercase text-[#E11D48] mb-2">{s.location}</div>
                   <h3 className="font-display font-bold text-2xl mb-2">{s.name}</h3>
-                  <p className="text-zinc-400 text-sm">{s.description}</p>
+                  <p className="text-zinc-400 text-sm mb-3">{s.description}</p>
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-white group-hover:text-[#E11D48] transition-colors">
+                    View studio <ArrowRight size={12} weight="bold" className="group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
+                </Link>
               </div>
             ))}
           </div>
@@ -191,19 +242,22 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* CTA */}
+      {/* CTA + Contact form */}
       <section id="contact" className="py-32 border-t border-white/5">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 p-12 lg:p-20">
-            <img src="https://images.unsplash.com/photo-1526218626217-dc65a29bb444?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxtdXNpYyUyMGFydGlzdCUyMHNpbmdpbmclMjBtaWNyb3Bob25lfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85" alt="" className="absolute inset-0 w-full h-full object-cover opacity-25" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#05050A] via-[#05050A]/70 to-transparent" />
-            <div className="relative max-w-2xl">
-              <h2 className="font-display font-black text-4xl sm:text-6xl tracking-tighter">Ready to <span className="text-[#E11D48] italic">record</span>?</h2>
-              <p className="mt-6 text-zinc-300 text-lg">Apply in under 2 minutes. Pay 50% to lock your slot — the rest before we deliver the final master.</p>
-              <button data-testid="cta-apply-btn" onClick={() => user ? navigate("/apply") : loginWithGoogle()} className="mt-10 bg-[#E11D48] hover:bg-[#F43F5E] px-8 py-4 rounded-md font-semibold flex items-center gap-3 transition-all active:scale-95">
-                Apply now <ArrowRight weight="bold" size={18} />
-              </button>
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="relative overflow-hidden rounded-2xl border border-white/10 p-12 lg:p-16">
+              <img src="https://images.unsplash.com/photo-1526218626217-dc65a29bb444?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxtdXNpYyUyMGFydGlzdCUyMHNpbmdpbmclMjBtaWNyb3Bob25lfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85" alt="" className="absolute inset-0 w-full h-full object-cover opacity-25" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#05050A] via-[#05050A]/70 to-transparent" />
+              <div className="relative">
+                <h2 className="font-display font-black text-3xl sm:text-5xl tracking-tighter">Ready to <span className="text-[#E11D48] italic">record</span>?</h2>
+                <p className="mt-6 text-zinc-300">Apply in under 2 minutes. Pay 50% to lock your slot — the rest before we deliver the final master.</p>
+                <button data-testid="cta-apply-btn" onClick={() => user ? navigate("/apply") : loginWithGoogle()} className="mt-8 bg-[#E11D48] hover:bg-[#F43F5E] px-8 py-4 rounded-md font-semibold flex items-center gap-3 transition-all active:scale-95">
+                  Apply now <ArrowRight weight="bold" size={18} />
+                </button>
+              </div>
             </div>
+            <LeadForm />
           </div>
         </div>
       </section>
@@ -214,6 +268,41 @@ export default function Landing() {
           <div className="flex items-center gap-2"><Headphones weight="bold" size={14} /> Crafted for artists</div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function LeadForm() {
+  const [form, setForm] = React.useState({ name: "", email: "", phone: "", message: "" });
+  const [done, setDone] = React.useState(false);
+  const submit = useMutation({
+    mutationFn: async () => api.post("/prospects", form),
+    onSuccess: () => { setDone(true); toast.success("We'll be in touch shortly"); },
+    onError: (e) => toast.error(e.response?.data?.detail || "Something went wrong"),
+  });
+  if (done) return (
+    <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-2xl p-12 flex flex-col items-center justify-center text-center">
+      <CheckCircle weight="fill" size={48} className="text-emerald-400 mb-4" />
+      <h3 className="font-display font-bold text-2xl mb-2">Thanks {form.name.split(" ")[0]}!</h3>
+      <p className="text-zinc-400 max-w-sm">We've got your message. Someone from Vedo will reach out to <span className="text-white">{form.email}</span> within 24 hours.</p>
+    </div>
+  );
+  return (
+    <div className="border border-white/10 rounded-2xl p-8 lg:p-12 bg-[#0F0F14]">
+      <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3">Get in touch</div>
+      <h3 className="font-display font-black text-3xl tracking-tighter mb-2">Not ready to book yet?</h3>
+      <p className="text-sm text-zinc-500 mb-6">Drop your details — we'll reach out with a quote & options.</p>
+      <div className="space-y-3">
+        <input data-testid="lead-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-3 text-sm focus:border-[#E11D48] focus:outline-none" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input data-testid="lead-email" required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Email" className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-3 text-sm focus:border-[#E11D48] focus:outline-none" />
+          <input data-testid="lead-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Phone (optional)" className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-3 text-sm focus:border-[#E11D48] focus:outline-none" />
+        </div>
+        <textarea data-testid="lead-message" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} rows={3} placeholder="Tell us about your project…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-3 text-sm focus:border-[#E11D48] focus:outline-none resize-none" />
+        <button data-testid="lead-submit" disabled={!form.name || !form.email || submit.isPending} onClick={() => submit.mutate()} className="w-full bg-[#E11D48] hover:bg-[#F43F5E] disabled:opacity-50 py-3 rounded-md font-semibold flex items-center justify-center gap-2 transition-all active:scale-95">
+          {submit.isPending ? "Sending…" : <>Send message <PaperPlaneTilt weight="fill" size={16} /></>}
+        </button>
+      </div>
     </div>
   );
 }
