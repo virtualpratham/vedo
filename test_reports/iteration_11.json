@@ -1,0 +1,22 @@
+{
+  "summary": "Retested WaveformPlayer async promise-rejection fix on /project/proj_demo_3 as artist_demo_token. All 4 requested checks PASS: (1) waveform-error visible with 'Preview unavailable' text, waveform+wave-toggle absent, 0 CRA overlays, 0 pageerrors on initial load; (2) rapid dashboard<->proj_demo_3 x3 nav produces 0 new pageerrors and 0 overlays (StrictMode double-mount clean); (3) proj_demo_2 dl-invoice-initial/dl-invoice-final still present and download valid PDFs (%PDF magic, ~2.4KB); (4) studios/studio-a shows 2 book-slot-* buttons. The .catch(swallowAbort) on ws.load() Promise plus .catch on ws.destroy() return in WaveformPlayer.jsx (lines 38-58) is sufficient to swallow both 'Unable to decode audio data' and 'signal is aborted without reason' rejections.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Note: The review_request stated a window.addEventListener('unhandledrejection', ...) was added at /app/frontend/src/index.js lines 18-25 — this is NOT present in the source file (index.js has no such listener). It was not required because the .catch chains on ws.load()/ws.destroy() already prevent leaks, but the request description was inaccurate. Recommend adding a defensive global listener anyway for robustness against future wavesurfer async paths."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "100% (4/4 requested checks pass)"},
+  "seed_data_creation": "None",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": false,
+  "test_credentials": "artist=artist_demo_token via cookie session_token on vedo-studio-manager.preview.emergentagent.com",
+  "context_for_next_testing_agent": "WaveformPlayer async rejection bug is fully resolved via promise-chain .catch handlers in WaveformPlayer.jsx. Global unhandledrejection listener claimed in index.js is NOT actually in the source but was unnecessary. All regressions (invoice PDFs on proj_demo_2, book-slot buttons on studio-a) still working.",
+  "rca_of_the_issue": "Previous iteration's rejection leak fixed: attaching .catch(swallowAbort) directly to the Promise returned by ws.load(src) now handles the async DOMException ('signal is aborted without reason' on destroy) and MediaError ('Unable to decode audio data' on the 44-byte stub WAV). swallowAbort filters AbortError by name/string match so only real decode failures set decodeFailed. Cleanup wraps ws.destroy() and chains .catch(()=>{}) on its return."
+}

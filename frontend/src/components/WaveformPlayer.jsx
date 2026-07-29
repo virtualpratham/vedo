@@ -35,18 +35,27 @@ export default function WaveformPlayer({ src, artistBlocked = false, filename = 
     ws.on("play", () => !cancelled && setPlaying(true));
     ws.on("pause", () => !cancelled && setPlaying(false));
     ws.on("finish", () => !cancelled && setPlaying(false));
-    ws.on("error", (e) => {
+    const swallowAbort = (e) => {
       if (cancelled) return;
-      // AbortError happens on legitimate unmount; ignore.
-      if (e && (e.name === "AbortError" || String(e).includes("AbortError"))) return;
+      if (e && (e.name === "AbortError" || String(e).includes("AbortError") || String(e).includes("aborted"))) return;
       setDecodeFailed(true);
-    });
+    };
 
-    try { ws.load(src); } catch (_) { if (!cancelled) setDecodeFailed(true); }
+    ws.on("error", swallowAbort);
+
+    // ws.load() returns a Promise — attach .catch to swallow async rejections
+    // ('signal is aborted without reason' on destroy, 'Unable to decode audio data' on bad WAV)
+    const loadPromise = ws.load(src);
+    if (loadPromise && typeof loadPromise.catch === "function") {
+      loadPromise.catch(swallowAbort);
+    }
 
     return () => {
       cancelled = true;
-      try { ws.destroy(); } catch (_) { /* AbortError from an in-flight load — safe to swallow */ }
+      try {
+        const destroyResult = ws.destroy();
+        if (destroyResult && typeof destroyResult.catch === "function") destroyResult.catch(() => {});
+      } catch (_) { /* AbortError from an in-flight load — safe to swallow */ }
     };
   }, [src]);
 
