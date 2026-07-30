@@ -1,0 +1,25 @@
+{
+  "summary": "Iter14 backend + frontend tests. Backend: 13/13 pass on new /app/backend/tests/test_iter14.py — TestUsersEnrichment (artist docs carry studios_used + project_count; user_artist_demo → {studio-a,b,c}/3; zero-project artist → []/0; staff role unchanged; RBAC 401/403); TestUserDelete (403 for non-owner, 404 unknown, 400 owner-email, 400 artist-with-linked-projects, 200 + session cascade for staff-no-projects, 200 for artist-no-projects); TestNoRegression (role PATCH, studio PATCH, POST /api/staff). Frontend (owner cookie): /admin/projects has studio-tab-{all,studio-a,studio-b,studio-c} chips with correct counts (8,3,3,2); Studio column renders location badges; clicking each chip filters rows to only that studio's location (Varanasi/Patna/Delhi verified). /admin/artists shows 'Studios worked at' column with data-testid=artist-studio-user_artist_demo-{studio-a,b,c} chips + '3 projects' text; zero-project artist row shows '— No projects yet —'. /admin/staff has [data-testid^=del-user-] Trash buttons on every row; created a temp staff via UI, dialog confirm accepted, DELETE /api/users/{id} succeeded, row disappeared.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Any admin table with a <select> using dynamic option list", "issues": ["React hydration warning in dev console: '<span> cannot be a child of <option>' — the preview instrumentation wraps option label text in a <span data-ve-dynamic=\"true\">. Benign but noisy; suppress in the preview injector or render options as plain text nodes to silence."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter14.py", "/app/test_reports/pytest/iter14_results.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py GET /users N+1: for each artist, list_users runs 1 distinct + 1 count_documents against db.projects. With hundreds of artists this becomes slow. Suggest a single aggregation pipeline: $match role=artist → $lookup projects by artist_user_id → project studios via $addFields to precompute studios_used and project_count.",
+    "server.py DELETE /users/{id}: staff/owner deletion does not check whether the staff is referenced in projects.staff_assignments or slots.created_by/booked_by; a staff engineer with linked project sessions can be hard-deleted, leaving dangling references in the projects collection."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter14.py"],
+  "success_rate": {"backend": "100% (13/13)", "frontend": "100% (all 3 admin flows verified)"},
+  "seed_data_creation": "Only ephemeral rows: TEST_del_* users + sessions (auto-cleaned in teardown_class); one 'TEST UIDel' staff created and deleted via UI during staff-delete flow test.",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "owner=owner_demo_1785336280476 (user_owner_demo, virtualpratham@gmail.com), artist=artist_demo_token (user_artist_demo), staff=staff_demo_token (user_staff_demo, studio-a). Session cookie name: session_token, domain=vedo-studio-manager.preview.emergentagent.com.",
+  "context_for_next_testing_agent": "Iter14 added GET /users artist enrichment and DELETE /users/{id}. Backend tests live in /app/backend/tests/test_iter14.py. Frontend admin routes (/admin/projects, /admin/artists, /admin/staff) all render new columns/tabs/buttons and are fully wired to the backend. To auth in Playwright, add a session_token cookie with owner_demo_1785336280476 for the preview host (secure=True, sameSite='None', httpOnly=True) — no Google OAuth needed. Known preview-only console noise: hydration warning about <span> inside <option> caused by the preview instrumentation, not by application code.",
+  "rca_of_the_issue": "No functional defects found."
+}

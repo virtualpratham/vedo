@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { UserPlus, X } from "@phosphor-icons/react";
+import { UserPlus, X, Trash } from "@phosphor-icons/react";
 
 export default function AdminUsers({ role, title, description }) {
   const qc = useQueryClient();
@@ -28,6 +28,11 @@ export default function AdminUsers({ role, title, description }) {
     mutationFn: async ({ user_id, studio_id }) => api.patch(`/users/${user_id}/studio`, { studio_id: studio_id || null }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success("Studio assigned"); },
   });
+  const removeUser = useMutation({
+    mutationFn: async (user_id) => api.delete(`/users/${user_id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success("Removed"); },
+    onError: (e) => toast.error(e.response?.data?.detail || "Failed to delete"),
+  });
   const addStaff = useMutation({
     mutationFn: async () => api.post("/staff", newStaff),
     onSuccess: (res) => {
@@ -41,6 +46,13 @@ export default function AdminUsers({ role, title, description }) {
 
   const filtered = users.filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
   const studioMap = Object.fromEntries(studios.map((s) => [s.studio_id, s]));
+
+  // For artist rows, also fetch studios list to show location names
+  const { data: allStudios = [] } = useQuery({
+    queryKey: ["studios-all"], queryFn: async () => (await api.get("/studios")).data,
+    enabled: role === "artist",
+  });
+  const artistStudioMap = Object.fromEntries(allStudios.map((s) => [s.studio_id, s]));
 
   return (
     <div className="p-6 lg:p-12">
@@ -95,7 +107,8 @@ export default function AdminUsers({ role, title, description }) {
               <th className="text-left px-5 py-3">Email</th>
               <th className="text-left px-5 py-3">Role</th>
               {role === "staff" && <th className="text-left px-5 py-3">Studio</th>}
-              <th className="text-right px-5 py-3">Change role</th>
+              {role === "artist" && <th className="text-left px-5 py-3">Studios worked at</th>}
+              <th className="text-right px-5 py-3">{role === "staff" ? "Actions" : "Change role"}</th>
             </tr>
           </thead>
           <tbody>
@@ -127,17 +140,42 @@ export default function AdminUsers({ role, title, description }) {
                     )}
                   </td>
                 )}
+                {role === "artist" && (
+                  <td className="px-5 py-3">
+                    {(u.studios_used || []).length === 0 ? (
+                      <span className="text-xs text-zinc-500">— No projects yet —</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(u.studios_used || []).map((sid) => (
+                          <span key={sid} data-testid={`artist-studio-${u.user_id}-${sid}`} className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded bg-[#E11D48]/10 text-[#F43F5E]">
+                            {artistStudioMap[sid]?.location || sid}
+                          </span>
+                        ))}
+                        {u.project_count > 0 && (
+                          <span className="text-[10px] font-mono-jb text-zinc-500 self-center ml-1">· {u.project_count} project{u.project_count === 1 ? "" : "s"}</span>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                )}
                 <td className="px-5 py-3 text-right">
-                  <select data-testid={`role-${u.user_id}`} value={u.role} onChange={(e) => setRole.mutate({ user_id: u.user_id, role: e.target.value })} className="bg-[#0F0F14] border border-white/10 rounded px-2 py-1 text-xs">
-                    <option value="artist">artist</option>
-                    <option value="staff">staff</option>
-                    <option value="owner">owner</option>
-                  </select>
+                  <div className="flex items-center gap-2 justify-end">
+                    <select data-testid={`role-${u.user_id}`} value={u.role} onChange={(e) => setRole.mutate({ user_id: u.user_id, role: e.target.value })} className="bg-[#0F0F14] border border-white/10 rounded px-2 py-1 text-xs">
+                      <option value="artist">artist</option>
+                      <option value="staff">staff</option>
+                      <option value="owner">owner</option>
+                    </select>
+                    {(role === "staff" || role === "artist") && (
+                      <button data-testid={`del-user-${u.user_id}`} onClick={() => window.confirm(`Delete ${u.name}? This cannot be undone.`) && removeUser.mutate(u.user_id)} className="text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 w-7 h-7 rounded flex items-center justify-center" title="Delete user">
+                        <Trash size={12} />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={role === "staff" ? 5 : 4} className="px-5 py-12 text-center text-zinc-500 text-sm">No users found.</td></tr>
+              <tr><td colSpan={role === "staff" ? 5 : (role === "artist" ? 5 : 4)} className="px-5 py-12 text-center text-zinc-500 text-sm">No users found.</td></tr>
             )}
           </tbody>
         </table>

@@ -303,7 +303,29 @@ async def list_users(role: Optional[str] = None, user=Depends(require_role("owne
     if role:
         q["role"] = role
     items = await db.users.find(q, {"_id": 0}).to_list(500)
+    # Enrich artists with their studio activity (which studios they've had projects in)
+    if role == "artist" or role is None:
+        for u in items:
+            if u.get("role") == "artist":
+                studios_used = await db.projects.distinct("studio_id", {"artist_user_id": u["user_id"]})
+                u["studios_used"] = studios_used
+                u["project_count"] = await db.projects.count_documents({"artist_user_id": u["user_id"]})
     return items
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, owner=Depends(require_role("owner"))):
+    target = await db.users.find_one({"user_id": user_id})
+    if not target:
+        raise HTTPException(404, "User not found")
+    if target.get("email", "").lower() == OWNER_EMAIL.lower():
+        raise HTTPException(400, "Cannot delete the owner account")
+    if target.get("role") == "artist":
+        linked = await db.projects.count_documents({"artist_user_id": user_id})
+        if linked > 0:
+            raise HTTPException(400, f"Cannot delete: {linked} project(s) still linked to this artist")
+    await db.user_sessions.delete_many({"user_id": user_id})
+    await db.users.delete_one({"user_id": user_id})
+    return {"ok": True}
 
 @api_router.post("/staff")
 async def create_staff(body: StaffCreate, owner=Depends(require_role("owner"))):

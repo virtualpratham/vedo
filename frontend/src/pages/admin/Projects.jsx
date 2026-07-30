@@ -9,15 +9,27 @@ export default function AdminProjects() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
+  const [studio, setStudio] = useState("all");
+
   const { data: projects = [] } = useQuery({ queryKey: ["projects"], queryFn: async () => (await api.get("/projects")).data });
+  const { data: studios = [] } = useQuery({ queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data });
+  const studioMap = Object.fromEntries(studios.map((s) => [s.studio_id, s]));
+
+  const counts = useMemo(() => {
+    const c = { all: projects.length };
+    for (const s of studios) c[s.studio_id] = 0;
+    for (const p of projects) if (c[p.studio_id] != null) c[p.studio_id] += 1;
+    return c;
+  }, [projects, studios]);
 
   const filtered = useMemo(() => {
     return projects.filter((p) => {
       if (status !== "all" && p.status !== status) return false;
+      if (studio !== "all" && p.studio_id !== studio) return false;
       if (q && !`${p.title} ${p.artist_name} ${p.artist_email} ${p.genre}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     });
-  }, [projects, q, status]);
+  }, [projects, q, status, studio]);
 
   return (
     <div className="p-6 lg:p-12">
@@ -25,6 +37,22 @@ export default function AdminProjects() {
         <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3">All projects</div>
         <h1 className="font-display font-black text-4xl tracking-tighter">Projects</h1>
       </header>
+
+      {/* Studio quick-tabs */}
+      <div className="flex flex-wrap gap-2 mb-6">
+        <StudioChip active={studio === "all"} onClick={() => setStudio("all")} label="All" count={counts.all} testid="studio-tab-all" />
+        {studios.map((s) => (
+          <StudioChip
+            key={s.studio_id}
+            active={studio === s.studio_id}
+            onClick={() => setStudio(s.studio_id)}
+            label={s.name}
+            sub={s.location}
+            count={counts[s.studio_id] || 0}
+            testid={`studio-tab-${s.studio_id}`}
+          />
+        ))}
+      </div>
 
       <div className="flex flex-wrap gap-3 mb-6">
         <div className="relative flex-1 min-w-[240px]">
@@ -43,6 +71,7 @@ export default function AdminProjects() {
             <tr>
               <th className="text-left px-5 py-3">Project</th>
               <th className="text-left px-5 py-3">Artist</th>
+              <th className="text-left px-5 py-3">Studio</th>
               <th className="text-left px-5 py-3">Service</th>
               <th className="text-left px-5 py-3">Status</th>
               <th className="text-right px-5 py-3">Quote</th>
@@ -54,6 +83,11 @@ export default function AdminProjects() {
               <tr key={p.project_id} onClick={() => navigate(`/project/${p.project_id}`)} data-testid={`proj-row-${p.project_id}`} className="border-t border-white/5 hover:bg-white/5 cursor-pointer">
                 <td className="px-5 py-3 font-semibold">{p.title}</td>
                 <td className="px-5 py-3 text-zinc-400">{p.artist_name}<div className="text-[10px] text-zinc-600">{p.artist_email}</div></td>
+                <td className="px-5 py-3">
+                  <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded bg-[#E11D48]/10 text-[#F43F5E]">
+                    {studioMap[p.studio_id]?.location || p.studio_id}
+                  </span>
+                </td>
                 <td className="px-5 py-3 text-zinc-400 font-mono-jb text-xs">{p.service}</td>
                 <td className="px-5 py-3">
                   <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded ${STATUS_COLOR[p.status] || "bg-white/10"}`}>
@@ -65,11 +99,23 @@ export default function AdminProjects() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-12 text-center text-zinc-500 text-sm">No projects match your filters.</td></tr>
+              <tr><td colSpan={7} className="px-5 py-12 text-center text-zinc-500 text-sm">No projects match your filters.</td></tr>
             )}
           </tbody>
         </table>
       </div>
     </div>
+  );
+}
+
+function StudioChip({ active, onClick, label, sub, count, testid }) {
+  return (
+    <button data-testid={testid} onClick={onClick} className={`px-4 py-2.5 rounded-lg border text-left transition-all ${active ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 bg-[#0F0F14] hover:border-white/30"}`}>
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-semibold">{label}</span>
+        <span className={`text-[10px] font-mono-jb px-1.5 py-0.5 rounded ${active ? "bg-[#E11D48] text-white" : "bg-white/10 text-zinc-400"}`}>{count}</span>
+      </div>
+      {sub && <div className="text-[10px] text-zinc-500 uppercase tracking-widest mt-0.5">{sub}</div>}
+    </button>
   );
 }
