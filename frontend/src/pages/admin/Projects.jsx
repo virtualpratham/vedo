@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useNavigate } from "react-router-dom";
 import { STATUS_LABEL, STATUS_COLOR, STATUS_ORDER } from "../../lib/status";
 import { MagnifyingGlass } from "@phosphor-icons/react";
+import { toast } from "sonner";
+import ConfirmDelete from "../../components/ConfirmDelete";
 
 export default function AdminProjects() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [studio, setStudio] = useState("all");
@@ -14,6 +17,12 @@ export default function AdminProjects() {
   const { data: projects = [] } = useQuery({ queryKey: ["projects"], queryFn: async () => (await api.get("/projects")).data });
   const { data: studios = [] } = useQuery({ queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data });
   const studioMap = Object.fromEntries(studios.map((s) => [s.studio_id, s]));
+
+  const removeProject = useMutation({
+    mutationFn: async (project_id) => api.delete(`/projects/${project_id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); qc.invalidateQueries({ queryKey: ["stats"] }); toast.success("Project removed"); },
+    onError: (e) => toast.error(e.response?.data?.detail || "Failed to delete"),
+  });
 
   const counts = useMemo(() => {
     const c = { all: projects.length };
@@ -76,6 +85,7 @@ export default function AdminProjects() {
               <th className="text-left px-5 py-3">Status</th>
               <th className="text-right px-5 py-3">Quote</th>
               <th className="text-right px-5 py-3">Paid</th>
+              <th className="text-right px-5 py-3 w-24">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -96,10 +106,13 @@ export default function AdminProjects() {
                 </td>
                 <td className="px-5 py-3 text-right font-mono-jb">₹{((p.quoted_amount_paise || 0) / 100).toLocaleString()}</td>
                 <td className="px-5 py-3 text-right font-mono-jb text-emerald-400">₹{((p.paid_paise || 0) / 100).toLocaleString()}</td>
+                <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                  <ConfirmDelete testId={`del-proj-${p.project_id}`} size="xs" onConfirm={() => removeProject.mutate(p.project_id)} />
+                </td>
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={7} className="px-5 py-12 text-center text-zinc-500 text-sm">No projects match your filters.</td></tr>
+              <tr><td colSpan={8} className="px-5 py-12 text-center text-zinc-500 text-sm">No projects match your filters.</td></tr>
             )}
           </tbody>
         </table>

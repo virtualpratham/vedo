@@ -2,8 +2,9 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { Plus, X, CaretDown, CaretUp, PencilSimple, Trash } from "@phosphor-icons/react";
+import { Plus, X, CaretDown, CaretUp, PencilSimple } from "@phosphor-icons/react";
 import SlotManager from "../../components/SlotManager";
+import ConfirmDelete from "../../components/ConfirmDelete";
 
 export default function AdminStudios() {
   const qc = useQueryClient();
@@ -84,9 +85,7 @@ export default function AdminStudios() {
                 <button data-testid={`edit-studio-${s.studio_id}`} onClick={() => startEdit(s)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
                   <PencilSimple size={12} weight="bold" /> Edit
                 </button>
-                <button data-testid={`del-studio-${s.studio_id}`} onClick={() => window.confirm(`Delete ${s.name}? Slots will be removed and staff unassigned. Projects will block delete.`) && remove.mutate(s.studio_id)} className="text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
-                  <Trash size={12} weight="bold" />
-                </button>
+                <ConfirmDelete testId={`del-studio-${s.studio_id}`} onConfirm={() => remove.mutate(s.studio_id)} />
                 <button data-testid={`toggle-slots-${s.studio_id}`} onClick={() => toggle(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
                   {expanded[s.studio_id] ? <CaretUp size={12} /> : <CaretDown size={12} />}
                   {expanded[s.studio_id] ? "Hide slots" : "Manage slots"}

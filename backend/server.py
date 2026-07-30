@@ -546,6 +546,18 @@ async def verify_payment(request: Request, user=Depends(get_current_user)):
     ))
     return {"ok": True, "status": new_status}
 
+@api_router.delete("/projects/{project_id}")
+async def delete_project(project_id: str, owner=Depends(require_role("owner"))):
+    p = await db.projects.find_one({"project_id": project_id})
+    if not p:
+        raise HTTPException(404, "Project not found")
+    # cascade related data (keep payments for audit trail)
+    await db.messages.delete_many({"project_id": project_id})
+    if p.get("slot_id"):
+        await db.studio_slots.update_one({"slot_id": p["slot_id"]}, {"$set": {"status": "available", "project_id": None}})
+    await db.projects.delete_one({"project_id": project_id})
+    return {"ok": True}
+
 @api_router.get("/projects/{project_id}/invoice")
 async def get_invoice(project_id: str, phase: str = Query("initial"), user=Depends(get_current_user)):
     p = await db.projects.find_one({"project_id": project_id}, {"_id": 0})

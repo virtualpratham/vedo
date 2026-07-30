@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { UserPlus, X, Trash } from "@phosphor-icons/react";
+import { UserPlus, X } from "@phosphor-icons/react";
+import ConfirmDelete from "../../components/ConfirmDelete";
 
 export default function AdminUsers({ role, title, description }) {
   const qc = useQueryClient();
@@ -166,9 +167,7 @@ export default function AdminUsers({ role, title, description }) {
                       <option value="owner">owner</option>
                     </select>
                     {(role === "staff" || role === "artist") && (
-                      <button data-testid={`del-user-${u.user_id}`} onClick={() => window.confirm(`Delete ${u.name}? This cannot be undone.`) && removeUser.mutate(u.user_id)} className="text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 w-7 h-7 rounded flex items-center justify-center" title="Delete user">
-                        <Trash size={12} />
-                      </button>
+                      <ConfirmDelete testId={`del-user-${u.user_id}`} size="xs" onConfirm={() => removeUser.mutate(u.user_id)} />
                     )}
                   </div>
                 </td>
