@@ -172,8 +172,18 @@ class TestEmailTriggers:
 
     _created_users = []
     _created_projects = []
+    _log_start_bytes = 0
 
     TEST_EMAIL = "delivered@resend.dev"
+
+    @classmethod
+    def setup_class(cls):
+        # Record log file size at start so test_d only inspects newly appended lines
+        try:
+            import os as _os
+            cls._log_start_bytes = _os.path.getsize(BACKEND_LOG)
+        except Exception:
+            cls._log_start_bytes = 0
 
     @classmethod
     def teardown_class(cls):
@@ -261,7 +271,14 @@ class TestEmailTriggers:
             f"Expected [email sent] count to grow after deliverable upload. Tail:\n{log[-2000:]}"
 
     def test_d_no_skipped_when_key_set(self):
-        # Confirms EMAIL_KEY is set → no '[email skipped]' spam for real addresses
-        log = read_recent_log(1000)
-        # allowed: an occasional '[email skipped] to=' when owner email empty, but not for our test address
-        assert f"[email skipped] to={self.TEST_EMAIL}" not in log
+        # Confirms EMAIL_KEY is set → no '[email skipped]' spam for real addresses.
+        # Only inspect log content appended since this test class started
+        # (historical [email skipped] lines from before the fix are irrelevant).
+        try:
+            with open(BACKEND_LOG, "r") as f:
+                f.seek(self._log_start_bytes)
+                new_log = f.read()
+        except Exception:
+            new_log = ""
+        assert f"[email skipped] to={self.TEST_EMAIL}" not in new_log, \
+            f"New '[email skipped]' entries appeared during this run:\n{new_log[-2000:]}"
