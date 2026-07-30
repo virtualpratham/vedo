@@ -9,48 +9,27 @@ Client "Vedo Records" (owner: virtualpratham@gmail.com) runs 3 recording studios
 - **Artist / client** → `/dashboard`
 
 ## Architecture
-- FastAPI + MongoDB, React 19 (CRA), TailwindCSS, shadcn/ui, react-query, Phosphor Icons, react-fast-marquee.
+- FastAPI + MongoDB, React 19 (CRA), TailwindCSS, shadcn/ui, react-query, Phosphor Icons, wavesurfer.js, react-day-picker.
 - Auth: Emergent-managed Google OAuth (httpOnly cookie).
 - Payments: Razorpay 50/50 (placeholder keys — owner adds real keys to enable checkout).
 - File storage: Emergent object storage — WAV; artists stream (no download) until fully paid.
+- Emails: Emergent-managed Resend (`EMERGENT_EMAIL_KEY`).
 
-## Implemented (2026-02-01)
-### MVP + Split Admin
-- Landing (hero, marquee, services, 3-studio showcase, work portfolio, contact).
-- Google OAuth + role-adaptive routing (`/admin`, `/studio`, `/dashboard`).
-- Artist Apply flow with quote → 50% upfront + 50% before delivery via Razorpay.
-- 8-step project workflow, threaded messaging, WAV upload + preview-only stream.
-- `/admin` console: Overview stats · Projects (filter/search) · Artists · Staff · Studios · Work · Prospects · Payments.
-
-### Studio-scoped access
-- One studio login per studio. Staff assigned via `studio_id` sees all projects for that studio only.
-- Owner can pre-provision staff (email + name + studio) — invited badge until they sign in with Google.
-- Backend: `can_access_project` helper enforces access on all read/write endpoints.
-
-### Portfolio / Work
-- Public /work section on landing; owner manages via `/admin/work` (add + delete). `GET /api/portfolio` public, `POST/DELETE` owner-only.
-
-### Prospects (Lead capture)
-- Public inline form on landing (name/email/phone/message) → `POST /api/prospects` (no auth).
-- `/admin/prospects` — mark contacted, delete, new/contacted split with counts.
-
-### Studio detail + Slot management
-- Public studio detail at `/studios/{studio_id}` — hero, description, services, availability.
-- `SlotManager` shared component: `GET /api/studios/{id}/slots` public; `POST/PATCH/DELETE` allowed for owner OR staff whose `studio_id` matches. Status: available · booked · blocked.
-- Slot manager embedded expandable per studio in `/admin/studios` and always visible in `/studio` dashboard.
-
-### Landing enhancements
-- "How it works" 5-step section (Apply → Pay 50% → We create → Preview → Delivered).
-- Stats block (3 studios · 500+ sessions · 48h turnaround · 100% ownership).
-- Two-column CTA + lead capture in Contact.
+## Implemented modules (in build order)
+1. **MVP + Split Admin** — landing, Google auth, role routing, apply→pay→deliver flow, admin console with Overview / Projects / Artists / Staff / Studios / Payments.
+2. **Studio-scoped staff access** — one studio login per studio; owner pre-provisions staff with `studio_id`. Access enforced by `can_access_project` helper.
+3. **Portfolio / Work** — public "Work" section on landing + `/admin/work` for CRUD.
+4. **Prospects** — public lead capture form on landing + `/admin/prospects` inbox.
+5. **Studio detail + Slot management** — public `/studios/{id}` with services & availability; SlotManager (owner + that studio's staff) embedded in `/admin/studios` and `/studio`.
+6. **Landing enhancements** — "How it works" 5-step, Stats block, two-column Contact + lead form.
+7. **P2 — Book slot · Waveform · Invoice PDF** — artist "Book" button on studio detail pre-fills Apply with slot; wavesurfer.js audio player with async-safe error handling; reportlab-generated branded invoice PDF per paid phase.
+8. **P1 — Resend emails · shadcn Calendar · Studio CRUD** — 4 fire-and-forget email triggers (staff invite, application received, deliverable ready, payment received); Popover+Calendar on `/apply`; owner Edit + Delete-with-cascade on `/admin/studios`.
 
 ## Tests
-- 72/72 backend pytest pass sequentially; 18 new tests (prospects/slots/studio detail) also pass under xdist.
-- Frontend 100% across 7 iterations. Pre-existing xdist race in `TestProjectsStudioScoped` documented — not a production bug.
+- ~100 backend tests across the suite (sequential 100%). Pre-existing xdist race in a couple of studio-scoped tests flagged in backlog.
+- Frontend 100% verified via testing_agent across all iterations.
 
-- P2: Waveform visualisation and multi-file deliverables per project.
-- P0: Owner to add real `RAZORPAY_KEY_ID`+`SECRET` to enable live payments.
-- P1: Resend email invites for pre-provisioned staff (auto "you've been invited" email).
-- P1: Automatic email notifications (application received, deliverable ready, payment received).
-- P2: Artist-side "Book this slot" button on studio detail (currently slots are informational).
-- P2: Waveform visualisation, invoice PDF, studio edit/delete UI, xdist race fix.
+## Backlog
+- P0: Owner to add real `RAZORPAY_KEY_ID` + `SECRET` to enable live payments.
+- P2: Multi-file deliverables per project.
+- P2: Pytest-xdist race cleanup in TestProjectsStudioScoped / TestMessagesStudioScoped.
