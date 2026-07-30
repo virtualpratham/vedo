@@ -6,6 +6,7 @@ import { useAuth } from "../lib/AuthContext";
 import { STATUS_LABEL, STATUS_COLOR } from "../lib/status";
 import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank } from "@phosphor-icons/react";
 import SlotManager from "../components/SlotManager";
+import ThemeToggle from "../components/ThemeToggle";
 
 export default function StudioDashboard() {
   const { user, setUser } = useAuth();
@@ -51,6 +52,7 @@ export default function StudioDashboard() {
           <button data-testid="logout-btn" onClick={onLogout} className="flex items-center gap-2 text-xs text-zinc-500 hover:text-white">
             <SignOut size={14} /> Sign out
           </button>
+          <div className="mt-3"><ThemeToggle /></div>
         </div>
       </aside>
 

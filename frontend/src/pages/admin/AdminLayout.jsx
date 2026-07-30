@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import { logout } from "../../lib/api";
 import { ChartLineUp, Waveform, Users, MicrophoneStage, Buildings, CurrencyInr, SignOut, VinylRecord, House, MusicNotes, EnvelopeSimple } from "@phosphor-icons/react";
+import ThemeToggle from "../../components/ThemeToggle";
 
 const NAV = [
   { to: "/admin", icon: ChartLineUp, label: "Overview", end: true },
@@ -67,6 +68,7 @@ export default function AdminLayout() {
           <button data-testid="logout-btn" onClick={onLogout} className="flex items-center gap-2 text-xs text-zinc-500 hover:text-white">
             <SignOut size={14} /> Sign out
           </button>
+          <div className="mt-3"><ThemeToggle /></div>
         </div>
       </aside>
 

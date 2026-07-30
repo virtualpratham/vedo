@@ -6,6 +6,7 @@ import { useAuth } from "../lib/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { toast } from "sonner";
+import ThemeToggle from "../components/ThemeToggle";
 
 // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 function loginWithGoogle() {
@@ -50,6 +51,7 @@ export default function Landing() {
             <a data-testid="nav-contact" href="#contact" className="hover:text-white transition-colors">Contact</a>
           </div>
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             {user ? (
               <button data-testid="nav-dashboard-btn" onClick={() => navigate("/dashboard")} className="text-sm bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2 rounded-md font-semibold transition-colors">Dashboard</button>
             ) : (

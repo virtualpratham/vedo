@@ -97,4 +97,28 @@ html, body {
 /* Disable native audio download button */
 audio::-webkit-media-controls-enclosure { border-radius: 0; }
 audio::-internal-media-controls-download-button { display: none; }
-audio::-webkit-media-controls-panel { background: #0F0F14; }
+/* Light-mode overrides — swap dark surfaces to light equivalents while keeping the red accent */
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="light"] body { background: #FAFAFA !important; color: #18181B !important; }
+html[data-theme="light"] .bg-\[\#05050A\] { background-color: #FAFAFA !important; }
+html[data-theme="light"] .bg-\[\#0A0A10\] { background-color: #F4F4F5 !important; }
+html[data-theme="light"] .bg-\[\#0F0F14\] { background-color: #FFFFFF !important; }
+html[data-theme="light"] .bg-\[\#12121A\] { background-color: #F4F4F5 !important; }
+html[data-theme="light"] .bg-\[\#1A1A24\] { background-color: #F4F4F5 !important; }
+html[data-theme="light"] .text-white { color: #18181B !important; }
+html[data-theme="light"] .text-zinc-300 { color: #3F3F46 !important; }
+html[data-theme="light"] .text-zinc-400 { color: #52525B !important; }
+html[data-theme="light"] .text-zinc-500 { color: #71717A !important; }
+html[data-theme="light"] .text-zinc-600 { color: #A1A1AA !important; }
+html[data-theme="light"] .border-white\/5 { border-color: rgba(0,0,0,0.06) !important; }
+html[data-theme="light"] .border-white\/10 { border-color: rgba(0,0,0,0.1) !important; }
+html[data-theme="light"] .border-white\/20 { border-color: rgba(0,0,0,0.15) !important; }
+html[data-theme="light"] .bg-white\/5 { background-color: rgba(0,0,0,0.03) !important; }
+html[data-theme="light"] .bg-white\/10 { background-color: rgba(0,0,0,0.06) !important; }
+html[data-theme="light"] .bg-black\/40 { background-color: rgba(0,0,0,0.03) !important; }
+html[data-theme="light"] .backdrop-blur-xl.bg-black\/40 { background-color: rgba(255,255,255,0.85) !important; }
+html[data-theme="light"] input, html[data-theme="light"] textarea, html[data-theme="light"] select { color: #18181B !important; }
+html[data-theme="light"] ::selection { background: #E11D48 !important; color: #fff !important; }
+html[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); }
+html[data-theme="light"] .grain::before { opacity: 0.08 !important; }
+html[data-theme="light"] audio::-webkit-media-controls-panel { background: #F4F4F5; }
