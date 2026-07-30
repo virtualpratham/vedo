@@ -1,0 +1,32 @@
+{
+  "summary": "Iter17 SANITY GATE FAIL — the claimed walk-in feature is NOT implemented in the codebase. Per review_request I ran the requested sanity gate: `ls /app/frontend/src/pages/StudioDashboard.jsx` (exists, 7390 bytes, mtime 14:12) and `grep -in 'walkin\\|walk_in\\|walk-in' /app/backend/server.py` returned ZERO matches (server.py mtime 14:46, 36274 bytes, 831 lines). Additionally `grep -rn 'walkin\\|walk-in\\|WalkinButton' /app/backend/ /app/frontend/src/` returned zero matches anywhere. StudioDashboard.jsx header contains no [data-testid='walkin-open-btn'] button and no modal. server.py has no WalkinCreate Pydantic model and no POST /api/projects/walk-in route. Testing was aborted — cannot test code that doesn't exist. This is NOT a false-negative like iter15; grep output is deterministic and shown below.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/projects/walk-in", "issue": "Endpoint does not exist in /app/backend/server.py. grep for 'walkin|walk_in|walk-in' returns 0 hits. No WalkinCreate model, no route handler. Full feature missing.", "priority": "CRITICAL"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StudioDashboard header", "issue": "[data-testid='walkin-open-btn'] is not present. StudioDashboard.jsx (124 lines) contains zero references to walkin/WalkinButton/walk-in. Modal + form fields (walkin-name, walkin-phone, walkin-email, walkin-date, walkin-title, walkin-genre, walkin-service, walkin-quote, walkin-paid, walkin-notes, walkin-submit) are all missing.", "selector": "[data-testid='walkin-open-btn']", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Developer agent must actually implement the feature: (1) Add WalkinCreate Pydantic model + POST /api/projects/walk-in endpoint in /app/backend/server.py with role-based auth (staff/owner allowed, artist 403), studio_id validation (400 if staff has no studio_id), status logic (delivered/in_progress/payment_pending based on amount_paid vs quoted), payments doc insert when amount_paid>0, and owner_notify email. (2) Add WalkinButton modal component to /app/frontend/src/pages/StudioDashboard.jsx header with all specified data-testid fields, react-query mutation POSTing to /api/projects/walk-in and invalidating ['projects']. (3) Ensure walk-in projects show up in staff Active list and owner /admin/projects with studio badge and artist_name.",
+    "After implementation, invoke testing agent again — the feature is entirely absent this iteration so no partial testing was possible."
+  ],
+  "critical_code_review_comments": [
+    "Review_request claimed the endpoint and modal were added and cited server.py + StudioDashboard.jsx as reference files, but neither file contains any walk-in code. Developer agent likely did not save/commit the changes, or edited a wrong branch/path. Confirm by re-running the exact grep before re-requesting tests."
+  ],
+  "updated_files": ["/app/test_reports/iteration_17.json"],
+  "success_rate": {"backend": "0% (feature missing)", "frontend": "0% (feature missing)"},
+  "seed_data_creation": "None — no tests executed because the feature is absent.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "session_token cookies (from prior iters): owner=owner_demo_1785336280476, staff=staff_demo_token (studio-a), artist=artist_demo_token. /app/memory/test_credentials.md is still empty.",
+  "context_for_next_testing_agent": "When walk-in code is actually present, extend /app/backend/tests/ with TestWalkinCreate covering the 5 spec cases (missing studio_id 400, staff happy path 200, owner 200, artist 403, status thresholds, cash payment doc insert). Frontend Playwright: viewport 1440x900, log in staff via session_token cookie, click walkin-open-btn, fill required walkin-name+walkin-title, submit, assert toast + row in Active list. Clean up TEST_ prefixed walk-in projects and their cash payments docs.",
+  "rca_of_the_issue": "The review_request stated the endpoint and modal were implemented, but sanity-gate grep on /app/backend/server.py (831 lines, ends at seed_studios/on_startup) and /app/frontend/src/pages/StudioDashboard.jsx (124 lines) shows zero occurrences of walkin/walk-in/WalkinButton. Developer agent's changes were never applied to these files. No environmental issue — files are readable and services are running (backend hot-reload would pick up any real changes)."
+}
