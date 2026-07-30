@@ -4,9 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api, logout } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { STATUS_LABEL, STATUS_COLOR } from "../lib/status";
-import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank } from "@phosphor-icons/react";
+import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank, UserPlus, X, MusicNotes } from "@phosphor-icons/react";
 import SlotManager from "../components/SlotManager";
 import ThemeToggle from "../components/ThemeToggle";
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 export default function StudioDashboard() {
   const { user, setUser } = useAuth();
@@ -65,12 +68,15 @@ export default function StudioDashboard() {
           </div>
         ) : (
           <>
-            <header className="mb-10">
-              <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3 flex items-center gap-2">
-                <MapPin size={14} weight="fill" /> {myStudio.location}
+            <header className="mb-10 flex items-end justify-between flex-wrap gap-4">
+              <div>
+                <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3 flex items-center gap-2">
+                  <MapPin size={14} weight="fill" /> {myStudio.location}
+                </div>
+                <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">{myStudio.name}</h1>
+                <p className="text-zinc-500 mt-2">You have {active.length} active project{active.length === 1 ? "" : "s"} in {myStudio.name}. Deliver them and hand them back to the artist.</p>
               </div>
-              <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">{myStudio.name}</h1>
-              <p className="text-zinc-500 mt-2">You have {active.length} active project{active.length === 1 ? "" : "s"} in {myStudio.name}. Deliver them and hand them back to the artist.</p>
+              <WalkinButton studioId={myStudio.studio_id} />
             </header>
 
             <ProjectSection title="Active" projects={active} navigate={navigate} />
@@ -89,6 +95,81 @@ export default function StudioDashboard() {
           </>
         )}
       </main>
+    </div>
+  );
+}
+
+function WalkinButton({ studioId }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ artist_name: "", artist_email: "", artist_phone: "", title: "", genre: "", service: "recording", quoted_amount: 15000, amount_paid: 0, notes: "" });
+  const create = useMutation({
+    mutationFn: async () => api.post("/projects/walk-in", form),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      toast.success("Walk-in intake created");
+      setOpen(false);
+      setForm({ artist_name: "", artist_email: "", artist_phone: "", title: "", genre: "", service: "recording", quoted_amount: 15000, amount_paid: 0, notes: "" });
+    },
+    onError: (e) => toast.error(e.response?.data?.detail || "Failed"),
+  });
+  return (
+    <>
+      <button data-testid="walkin-open-btn" onClick={() => setOpen(true)} className="bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2.5 rounded-md text-sm font-semibold flex items-center gap-2 transition-all active:scale-95">
+        <UserPlus weight="bold" size={16} /> Add walk-in artist
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setOpen(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="bg-[#0F0F14] border border-white/10 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-auto">
+            <div className="flex items-center justify-between p-6 border-b border-white/10">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#E11D48] mb-1">New intake</div>
+                <h2 className="font-display font-black text-2xl tracking-tighter">Walk-in artist</h2>
+              </div>
+              <button data-testid="walkin-close" onClick={() => setOpen(false)} className="w-8 h-8 rounded hover:bg-white/10 flex items-center justify-center"><X size={16} /></button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <Field label="Artist name *"><input data-testid="walkin-name" required value={form.artist_name} onChange={(e) => setForm({ ...form, artist_name: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
+                <Field label="Phone"><input data-testid="walkin-phone" value={form.artist_phone} onChange={(e) => setForm({ ...form, artist_phone: e.target.value })} placeholder="+91…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
+                <Field label="Email (optional)"><input data-testid="walkin-email" type="email" value={form.artist_email} onChange={(e) => setForm({ ...form, artist_email: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
+                <Field label="Session date"><input data-testid="walkin-date" type="date" value={form.session_date || ""} onChange={(e) => setForm({ ...form, session_date: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
+              </div>
+              <Field label="Project title *"><input data-testid="walkin-title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Rahul — Single track" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Genre"><input data-testid="walkin-genre" value={form.genre} onChange={(e) => setForm({ ...form, genre: e.target.value })} placeholder="Hip-Hop, Folk…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
+                <Field label="Service"><select data-testid="walkin-service" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none">
+                  <option value="recording">Recording</option>
+                  <option value="mixing">Mixing</option>
+                  <option value="mastering">Mastering</option>
+                  <option value="full-production">Full Production</option>
+                </select></Field>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Total quote (INR)"><input data-testid="walkin-quote" type="number" min={0} step={500} value={form.quoted_amount} onChange={(e) => setForm({ ...form, quoted_amount: Number(e.target.value) })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm font-mono-jb focus:border-[#E11D48] focus:outline-none" /></Field>
+                <Field label="Cash collected now"><input data-testid="walkin-paid" type="number" min={0} step={500} value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: Number(e.target.value) })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm font-mono-jb focus:border-[#E11D48] focus:outline-none" /></Field>
+              </div>
+              <Field label="Notes"><textarea data-testid="walkin-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3} placeholder="Anything the engineer should know…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none resize-none" /></Field>
+              <div className="text-xs text-zinc-500 border-t border-white/10 pt-4"><MusicNotes size={12} weight="fill" className="inline text-[#E11D48] mr-1" /> The project will be created in this studio and assigned to you. Status auto-set based on cash collected.</div>
+            </div>
+            <div className="flex gap-3 p-6 border-t border-white/10 bg-[#05050A]">
+              <button data-testid="walkin-submit" disabled={!form.artist_name || !form.title || create.isPending} onClick={() => create.mutate()} className="bg-[#E11D48] hover:bg-[#F43F5E] disabled:opacity-50 px-6 py-2.5 rounded-md text-sm font-semibold flex-1">
+                {create.isPending ? "Creating…" : "Create walk-in project"}
+              </button>
+              <button onClick={() => setOpen(false)} className="text-zinc-500 hover:text-white px-4 py-2.5 text-sm">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <div>
+      <div className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500 mb-1.5">{label}</div>
+      {children}
     </div>
   );
 }

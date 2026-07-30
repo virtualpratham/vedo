@@ -139,6 +139,18 @@ class ProjectCreate(BaseModel):
     quoted_amount: int  # in INR (rupees)
     slot_id: Optional[str] = None  # optional: book a specific pre-published slot
 
+class WalkinCreate(BaseModel):
+    title: str
+    genre: Optional[str] = ""
+    service: str
+    session_date: Optional[str] = None
+    notes: Optional[str] = None
+    artist_name: str
+    artist_email: Optional[str] = ""
+    artist_phone: Optional[str] = ""
+    quoted_amount: int
+    amount_paid: Optional[int] = 0  # cash already collected at intake
+
 class ProjectStatusUpdate(BaseModel):
     status: str
     note: Optional[str] = None
@@ -367,6 +379,65 @@ async def update_role(user_id: str, body: dict, user=Depends(require_role("owner
 
 # ----------------- Projects -----------------
 STATUS_FLOW = ["applied", "payment_pending", "in_progress", "mixing", "mastering", "review", "final_payment_pending", "delivered"]
+
+@api_router.post("/projects/walk-in")
+async def create_walkin_project(body: WalkinCreate, user=Depends(require_role("staff", "owner"))):
+    """Create a project for an artist who walked into the studio offline (no login)."""
+    studio_id = user.get("studio_id")
+    if not studio_id:
+        raise HTTPException(400, "You are not assigned to a studio. Ask the owner to assign one.")
+    project_id = f"proj_{uuid.uuid4().hex[:10]}"
+    now = datetime.now(timezone.utc).isoformat()
+    total_paise = int(body.quoted_amount) * 100
+    paid_paise = int(body.amount_paid or 0) * 100
+    status = "delivered" if paid_paise >= total_paise and total_paise > 0 else ("in_progress" if paid_paise >= total_paise // 2 else "payment_pending")
+    doc = {
+        "project_id": project_id,
+        "artist_user_id": f"walkin_{uuid.uuid4().hex[:10]}",
+        "artist_name": body.artist_name,
+        "artist_email": body.artist_email or "",
+        "artist_phone": body.artist_phone or "",
+        "title": body.title,
+        "genre": body.genre or "",
+        "service": body.service,
+        "studio_id": studio_id,
+        "session_date": body.session_date,
+        "notes": body.notes,
+        "reference_url": None,
+        "quoted_amount_paise": total_paise,
+        "paid_paise": paid_paise,
+        "status": status,
+        "assigned_staff": user["user_id"] if user["role"] == "staff" else None,
+        "walk_in": True,
+        "created_at": now,
+        "updated_at": now,
+        "history": [{"status": status, "at": now, "by": user["user_id"], "note": f"Walk-in intake by {user['name']}"}],
+    }
+    await db.projects.insert_one(doc)
+    # log cash payment(s) if collected
+    if paid_paise > 0:
+        await db.payments.insert_one({
+            "order_id": f"cash_{uuid.uuid4().hex[:10]}",
+            "project_id": project_id,
+            "phase": "cash" if paid_paise < total_paise else "final",
+            "amount_paise": paid_paise,
+            "status": "paid",
+            "user_id": doc["artist_user_id"],
+            "payment_method": "cash",
+            "created_at": now,
+            "paid_at": now,
+        })
+    # notify owner
+    studio = await db.studios.find_one({"studio_id": studio_id}, {"_id": 0}) or {}
+    emails.fire(emails.owner_notify(
+        f"Walk-in intake: {body.title}",
+        f"<p><b>{user['name']}</b> ({studio.get('name', studio_id)}) intake'd walk-in artist <b>{body.artist_name}</b>"
+        + (f" ({body.artist_email})" if body.artist_email else "") + ".</p>"
+        f"<p>Service: <b>{body.service}</b> · Quote: <b>Rs. {body.quoted_amount:,}</b> · Cash collected: <b>Rs. {(body.amount_paid or 0):,}</b></p>",
+        cta_url="https://vedo-studio-manager.preview.emergentagent.com/admin/projects", cta_label="Review in admin",
+    ))
+    doc.pop("_id", None)
+    return doc
 
 @api_router.post("/projects")
 async def create_project(body: ProjectCreate, user=Depends(get_current_user)):
