@@ -2,7 +2,8 @@ import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { CheckCircle, Trash, EnvelopeSimple, Phone } from "@phosphor-icons/react";
+import { CheckCircle, EnvelopeSimple, Phone } from "@phosphor-icons/react";
+import ConfirmDelete from "../../components/ConfirmDelete";
 
 export default function AdminProspects() {
   const qc = useQueryClient();
@@ -39,10 +40,10 @@ export default function AdminProspects() {
         </div>
       </div>
 
-      <ProspectList title={`New (${newLeads.length})`} items={newLeads} onMark={(id) => patch.mutate({ prospect_id: id, contacted: true })} onRemove={(id) => window.confirm("Remove?") && remove.mutate(id)} />
+      <ProspectList title={`New (${newLeads.length})`} items={newLeads} onMark={(id) => patch.mutate({ prospect_id: id, contacted: true })} onRemove={(id) => remove.mutate(id)} />
       {contacted.length > 0 && (
         <div className="mt-10 opacity-70">
-          <ProspectList title={`Contacted (${contacted.length})`} items={contacted} onMark={(id) => patch.mutate({ prospect_id: id, contacted: false })} onRemove={(id) => window.confirm("Remove?") && remove.mutate(id)} markLabel="Reopen" />
+          <ProspectList title={`Contacted (${contacted.length})`} items={contacted} onMark={(id) => patch.mutate({ prospect_id: id, contacted: false })} onRemove={(id) => remove.mutate(id)} markLabel="Reopen" />
         </div>
       )}
     </div>
@@ -73,9 +74,7 @@ function ProspectList({ title, items, onMark, onRemove, markLabel = "Mark contac
                   <button data-testid={`mark-${p.prospect_id}`} onClick={() => onMark(p.prospect_id)} className="text-xs bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 px-3 py-1.5 rounded flex items-center gap-1.5">
                     <CheckCircle size={12} weight="bold" /> {markLabel}
                   </button>
-                  <button data-testid={`del-${p.prospect_id}`} onClick={() => onRemove(p.prospect_id)} className="text-xs bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 px-3 py-1.5 rounded flex items-center gap-1.5">
-                    <Trash size={12} />
-                  </button>
+                  <ConfirmDelete testId={`del-${p.prospect_id}`} size="xs" onConfirm={() => onRemove(p.prospect_id)} />
                 </div>
               </div>
             </div>

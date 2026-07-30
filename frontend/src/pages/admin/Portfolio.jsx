@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
 import { Plus, Trash, MusicNotes, X } from "@phosphor-icons/react";
+import ConfirmDelete from "../../components/ConfirmDelete";
 
 export default function AdminPortfolio() {
   const qc = useQueryClient();
@@ -105,7 +106,7 @@ export default function AdminPortfolio() {
                 </div>
                 <div className="font-display font-bold text-base leading-tight truncate">{w.artist_name}</div>
               </div>
-              <button data-testid={`delete-${w.item_id}`} onClick={() => window.confirm("Remove this work?") && remove.mutate(w.item_id)} className="absolute top-2 right-2 w-8 h-8 rounded bg-black/60 hover:bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+              <button data-testid={`delete-${w.item_id}`} onClick={(e) => { e.stopPropagation(); remove.mutate(w.item_id); }} className="absolute top-2 right-2 w-8 h-8 rounded bg-black/60 hover:bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center" title="Delete">
                 <Trash size={14} weight="bold" />
               </button>
             </div>
