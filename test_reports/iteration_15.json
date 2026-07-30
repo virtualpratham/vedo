@@ -1,0 +1,40 @@
+{
+  "summary": "Iter15 review: NONE of the changes described in the review_request were actually implemented in the codebase. Testing halted after discovering the referenced files do not exist and the referenced endpoint is absent. No pytest/Playwright runs were performed because there is nothing new to verify.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "DELETE /api/projects/{id}", "issue": "Endpoint does NOT exist in /app/backend/server.py. Grep of project route decorators shows only GET /projects/{project_id}, PATCH /projects/{project_id}/status, GET /projects/{project_id}/invoice, POST /projects/{project_id}/deliverable, GET /projects/{project_id}/stream. No DELETE handler was added for projects. The claimed cascade (delete messages, reset slot status/project_id, preserve payments) is not implemented.", "priority": "CRITICAL"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ConfirmDelete", "issue": "/app/frontend/src/components/ConfirmDelete.jsx does NOT exist. Directory /app/frontend/src/components/ contains only SlotManager.jsx, ThemeToggle.jsx, WaveformPlayer.jsx, ui/. The 2-click confirm pattern was never added.", "selector": "N/A", "priority": "CRITICAL"},
+      {"component": "AdminUsers (/admin/staff and /admin/artists)", "issue": "Users.jsx line 169 STILL uses window.confirm(): `onClick={() => window.confirm(...) && removeUser.mutate(u.user_id)}`. Not swapped for ConfirmDelete. Delete button remains broken inside preview iframe (root cause from iter14 unresolved).", "selector": "[data-testid='del-user-{id}']", "priority": "CRITICAL"},
+      {"component": "AdminStudios (/admin/studios)", "issue": "Studios.jsx line 87 STILL uses window.confirm(): `onClick={() => window.confirm(...) && remove.mutate(s.studio_id)}`. Not swapped for ConfirmDelete.", "selector": "[data-testid='del-studio-{id}']", "priority": "CRITICAL"},
+      {"component": "AdminProjects (/admin/projects)", "issue": "Projects.jsx has NO Actions column and NO delete button. The table headers are Project, Artist, Studio, Service, Status, Quote, Paid (7 cols, colSpan=7). No removeProject mutation, no ConfirmDelete import, no del-proj-{id} testid anywhere in the file.", "selector": "[data-testid='del-proj-{id}']", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Actually implement the DELETE /api/projects/{id} endpoint in /app/backend/server.py (owner-only, cascade db.messages, reset linked slot status='available' and clear slot.project_id, preserve payments, return 403 for non-owner, 404 for unknown).",
+    "Actually create /app/frontend/src/components/ConfirmDelete.jsx implementing the 2-click / 4s-timeout pattern with proper data-testid handling (button must keep the same testid across armed/unarmed states, or expose an aria-pressed / data-armed attribute Playwright can inspect).",
+    "Actually edit /app/frontend/src/pages/admin/Users.jsx (line 169) to replace window.confirm with <ConfirmDelete>.",
+    "Actually edit /app/frontend/src/pages/admin/Studios.jsx (line 87) to replace window.confirm with <ConfirmDelete>.",
+    "Actually edit /app/frontend/src/pages/admin/Projects.jsx to add an Actions column with <ConfirmDelete data-testid={`del-proj-${p.project_id}`} /> and a removeProject useMutation that invalidates the ['projects'] query. Wrap the cell's onClick with e.stopPropagation() so it does not trigger navigate(`/project/${id}`).",
+    "After the above are actually committed, re-invoke the testing subagent."
+  ],
+  "critical_code_review_comments": [
+    "The developer agent's iter15 summary is fabricated — grep and file listing prove none of the four referenced files were created/modified with the described logic. This is a serious integrity issue; the main agent must actually write the code before requesting a re-test.",
+    "When ConfirmDelete is implemented, ensure the button's data-testid stays stable between the disarmed and armed states, otherwise Playwright's second click will race against the re-render. Prefer toggling text/class + aria-pressed rather than re-mounting."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "0% (feature absent)", "frontend": "0% (feature absent)"},
+  "seed_data_creation": "None. Testing was aborted before seeding because the code under test does not exist.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "/app/memory/test_credentials.md is essentially empty (only header comments). Review request references owner=owner_demo_1785306280476, artist=artist_demo_token, staff=staff_demo_token but these were not verified because no code changes existed to exercise.",
+  "context_for_next_testing_agent": "Iter14 fixed nothing at the UI layer (window.confirm still blocked in iframe). Iter15's developer claimed to introduce ConfirmDelete + DELETE /api/projects/{id} but NONE of those files/endpoints exist on disk. Verify with: (1) `ls /app/frontend/src/components/ConfirmDelete.jsx` (2) `grep '@api_router.delete(\"/projects/' /app/backend/server.py` (3) `grep 'window.confirm' /app/frontend/src/pages/admin/{Users,Studios}.jsx`. Only after those pass, run pytest for RBAC/cascade and Playwright for the 2-click flow (with a 300ms wait between the two clicks on the same testid).",
+  "rca_of_the_issue": "Root cause: the developer agent did not write any code this iteration. The frontend still relies on window.confirm (silently no-op inside preview iframe → user sees no reaction), the backend has no project-delete route, and ConfirmDelete.jsx is missing entirely. No amount of test tweaking can pass these cases because the SUT is unchanged from iter14."
+}
