@@ -127,7 +127,7 @@ class UserOut(BaseModel):
 class ProjectCreate(BaseModel):
     title: str
     genre: str
-    service: str  # recording, mixing, mastering, full-production
+    service: str  # recording, mixing, mastering, full-production, lyrics, composition
     studio_id: str
     session_date: Optional[str] = None
     notes: Optional[str] = None

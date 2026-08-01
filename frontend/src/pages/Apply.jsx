@@ -13,6 +13,8 @@ const SERVICES = [
   { id: "mixing", label: "Mixing", price: 20000 },
   { id: "mastering", label: "Mastering", price: 10000 },
   { id: "full-production", label: "Full Production", price: 60000 },
+  { id: "lyrics", label: "Lyrics", price: 5000 },
+  { id: "composition", label: "Composition", price: 12000 },
 ];
 
 export default function Apply() {

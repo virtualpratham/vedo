@@ -72,6 +72,8 @@ export default function StudioDetail() {
                   { name: "Mixing", price: "from ₹20,000", desc: "Analog & hybrid mixing" },
                   { name: "Mastering", price: "from ₹10,000", desc: "Streaming-ready loudness" },
                   { name: "Full Production", price: "from ₹60,000", desc: "End-to-end from beats to master" },
+                  { name: "Lyrics", price: "from ₹5,000", desc: "Original songwriting in your voice" },
+                  { name: "Composition", price: "from ₹12,000", desc: "Melody, chords & full arrangement" },
                 ].map((s) => (
                   <div key={s.name} className="border border-white/10 rounded-lg p-4 bg-[#0F0F14] hover:border-[#E11D48]/50 transition-colors">
                     <div className="flex items-center justify-between mb-1">
