@@ -177,7 +177,7 @@ export default function Landing() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xl overflow-hidden">
             {[
               { k: "3", u: "Studios", d: "Varanasi · Patna · Delhi" },
-              { k: "500+", u: "Sessions", d: "Recorded, mixed, mastered" },
+              { k: "25,000+", u: "Sessions", d: "Recorded, mixed, mastered" },
               { k: "48h", u: "Turnaround", d: "From booking to first cut" },
               { k: "100%", u: "Ownership", d: "Your masters, your rights" },
             ].map((s, i) => (
