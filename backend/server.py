@@ -8,9 +8,6 @@ from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
 from typing import List, Optional, Literal
 from datetime import datetime, timezone, timedelta
-import razorpay
-from invoice_pdf import render_invoice
-import emails
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -24,12 +21,11 @@ OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "virtualpratham@gmail.com")
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY")
 STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
 
-RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID")
-RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET")
-try:
-    rzp_client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
-except Exception:
-    rzp_client = None
+UPI_ID = os.environ.get("UPI_ID", "")
+UPI_NAME = os.environ.get("UPI_NAME", "Vedo Records")
+
+from invoice_pdf import render_invoice
+import emails
 
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
@@ -550,72 +546,129 @@ async def assign_user_studio(user_id: str, body: dict, owner=Depends(require_rol
     await db.users.update_one({"user_id": user_id}, {"$set": {"studio_id": studio_id}})
     return {"ok": True}
 
-# ----------------- Payments (Razorpay) -----------------
+# ----------------- Payments (Manual UPI) -----------------
 @api_router.get("/payments/config")
 async def payments_config():
-    return {"key_id": RAZORPAY_KEY_ID, "configured": bool(RAZORPAY_KEY_ID and not RAZORPAY_KEY_ID.endswith("placeholder"))}
+    return {"upi_id": UPI_ID, "upi_name": UPI_NAME, "method": "upi_manual"}
 
-@api_router.post("/payments/{project_id}/order")
-async def create_order(project_id: str, phase: Literal["initial", "final"] = "initial", user=Depends(get_current_user)):
-    if rzp_client is None or not RAZORPAY_KEY_ID or RAZORPAY_KEY_ID.endswith("placeholder"):
-        raise HTTPException(400, "Razorpay not configured. Owner must set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.")
+class PaymentSubmit(BaseModel):
+    phase: Literal["initial", "final", "full"]
+    utr: str  # UPI transaction reference
+    note: Optional[str] = None
+
+@api_router.post("/payments/{project_id}/submit")
+async def submit_payment(project_id: str, body: PaymentSubmit, user=Depends(get_current_user)):
     p = await db.projects.find_one({"project_id": project_id})
-    if not p or p["artist_user_id"] != user["user_id"]:
+    if not p:
+        raise HTTPException(404, "Project not found")
+    if user["role"] == "artist" and p["artist_user_id"] != user["user_id"]:
         raise HTTPException(403, "Forbidden")
     total = p["quoted_amount_paise"]
-    half = total // 2
-    amount = half if phase == "initial" else (total - p.get("paid_paise", 0))
-    receipt = f"vedo-{project_id[:20]}-{phase[:5]}"[:40]
-    order = rzp_client.order.create({
-        "amount": amount, "currency": "INR", "receipt": receipt, "payment_capture": 1,
-        "notes": {"project_id": project_id, "phase": phase, "artist": user["email"]}
-    })
-    await db.payments.insert_one({
-        "order_id": order["id"], "project_id": project_id, "phase": phase,
-        "amount_paise": amount, "status": "created", "user_id": user["user_id"],
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    })
-    return {"order_id": order["id"], "amount": amount, "currency": "INR", "key_id": RAZORPAY_KEY_ID}
-
-@api_router.post("/payments/verify")
-async def verify_payment(request: Request, user=Depends(get_current_user)):
-    body = await request.json()
-    order_id = body.get("razorpay_order_id")
-    payment_id = body.get("razorpay_payment_id")
-    signature = body.get("razorpay_signature")
-    if not all([order_id, payment_id, signature]):
-        raise HTTPException(400, "Missing fields")
-    try:
-        rzp_client.utility.verify_payment_signature({
-            "razorpay_order_id": order_id, "razorpay_payment_id": payment_id, "razorpay_signature": signature
-        })
-    except razorpay.errors.SignatureVerificationError:
-        raise HTTPException(400, "Invalid signature")
-
-    pay_rec = await db.payments.find_one({"order_id": order_id})
-    if not pay_rec:
-        raise HTTPException(404, "Order not found")
-    await db.payments.update_one({"order_id": order_id}, {"$set": {"status": "paid", "payment_id": payment_id, "paid_at": datetime.now(timezone.utc).isoformat()}})
-
-    project = await db.projects.find_one({"project_id": pay_rec["project_id"]})
-    new_paid = project.get("paid_paise", 0) + pay_rec["amount_paise"]
-    new_status = project["status"]
-    if pay_rec["phase"] == "initial":
-        new_status = "in_progress"
-    elif pay_rec["phase"] == "final":
-        new_status = "delivered"
+    already = p.get("paid_paise", 0)
+    if body.phase == "initial":
+        amount = total // 2
+    elif body.phase == "final":
+        amount = total - already
+    else:  # full
+        amount = total - already
+    if amount <= 0:
+        raise HTTPException(400, "Already fully paid")
     now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "order_id": f"upi_{uuid.uuid4().hex[:12]}",
+        "project_id": project_id,
+        "phase": body.phase,
+        "amount_paise": amount,
+        "status": "pending_confirmation",
+        "user_id": user["user_id"],
+        "payment_method": "upi",
+        "utr": body.utr.strip(),
+        "note": body.note or "",
+        "submitted_by_name": user["name"],
+        "created_at": now,
+    }
+    await db.payments.insert_one(doc)
+    # notify owner + studio staff
+    emails.fire(emails.owner_notify(
+        f"Payment awaiting confirmation: {p.get('title','-')}",
+        f"<p><b>{user['name']}</b> submitted a UPI payment of <b>Rs. {amount//100:,}</b> ({body.phase}) for <b>{p.get('title','-')}</b>.</p>"
+        f"<p>UTR: <b>{body.utr}</b></p>",
+        cta_url=f"https://vedo-studio-manager.preview.emergentagent.com/project/{project_id}", cta_label="Confirm payment",
+    ))
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/payments/pending")
+async def list_pending_payments(user=Depends(require_role("owner", "staff"))):
+    q = {"status": "pending_confirmation"}
+    items = await db.payments.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+    # filter by studio for staff
+    if user["role"] == "staff":
+        studio_id = user.get("studio_id")
+        if not studio_id:
+            return []
+        pids = list({i["project_id"] for i in items})
+        studio_projects = await db.projects.find({"project_id": {"$in": pids}, "studio_id": studio_id}, {"_id": 0, "project_id": 1, "title": 1, "artist_name": 1, "studio_id": 1}).to_list(500)
+        allowed = {p["project_id"]: p for p in studio_projects}
+        items = [i for i in items if i["project_id"] in allowed]
+        for i in items:
+            i["project_title"] = allowed[i["project_id"]].get("title", "-")
+            i["artist_name"] = allowed[i["project_id"]].get("artist_name", "-")
+        return items
+    # enrich for owner
+    pids = list({i["project_id"] for i in items})
+    projects = await db.projects.find({"project_id": {"$in": pids}}, {"_id": 0, "project_id": 1, "title": 1, "artist_name": 1, "studio_id": 1}).to_list(500)
+    pmap = {p["project_id"]: p for p in projects}
+    for i in items:
+        i["project_title"] = pmap.get(i["project_id"], {}).get("title", "-")
+        i["artist_name"] = pmap.get(i["project_id"], {}).get("artist_name", "-")
+    return items
+
+@api_router.patch("/payments/{order_id}/confirm")
+async def confirm_payment(order_id: str, user=Depends(require_role("owner", "staff"))):
+    pay = await db.payments.find_one({"order_id": order_id})
+    if not pay:
+        raise HTTPException(404, "Payment not found")
+    if pay.get("status") == "paid":
+        return {"ok": True, "already": True}
+    project = await db.projects.find_one({"project_id": pay["project_id"]})
+    if not project:
+        raise HTTPException(404, "Project not found")
+    # staff can only confirm for their own studio
+    if user["role"] == "staff" and project.get("studio_id") != user.get("studio_id"):
+        raise HTTPException(403, "Not your studio")
+    now = datetime.now(timezone.utc).isoformat()
+    await db.payments.update_one({"order_id": order_id}, {"$set": {"status": "paid", "paid_at": now, "confirmed_by": user["user_id"], "confirmed_by_name": user["name"]}})
+    new_paid = project.get("paid_paise", 0) + pay["amount_paise"]
+    new_status = project["status"]
+    if pay["phase"] == "initial":
+        new_status = "in_progress"
+    elif pay["phase"] == "final" or pay["phase"] == "full":
+        new_status = "delivered" if new_paid >= project.get("quoted_amount_paise", 0) else project["status"]
     await db.projects.update_one(
-        {"project_id": pay_rec["project_id"]},
+        {"project_id": pay["project_id"]},
         {"$set": {"paid_paise": new_paid, "status": new_status, "updated_at": now},
-         "$push": {"history": {"status": new_status, "at": now, "by": user["user_id"], "note": f"Payment received ({pay_rec['phase']})"}}}
+         "$push": {"history": {"status": new_status, "at": now, "by": user["user_id"], "note": f"UPI payment confirmed ({pay['phase']}) · UTR {pay.get('utr','-')}"}}}
     )
     emails.fire(emails.payment_received(
         project.get("artist_email", ""), project.get("artist_name", "Artist"), project.get("title", "your project"),
-        pay_rec["phase"], pay_rec["amount_paise"] // 100,
-        f"https://vedo-studio-manager.preview.emergentagent.com/project/{pay_rec['project_id']}",
+        pay["phase"], pay["amount_paise"] // 100,
+        f"https://vedo-studio-manager.preview.emergentagent.com/project/{pay['project_id']}",
     ))
     return {"ok": True, "status": new_status}
+
+@api_router.delete("/payments/{order_id}")
+async def reject_payment(order_id: str, user=Depends(require_role("owner", "staff"))):
+    pay = await db.payments.find_one({"order_id": order_id})
+    if not pay:
+        raise HTTPException(404, "Payment not found")
+    if pay.get("status") == "paid":
+        raise HTTPException(400, "Cannot delete a confirmed payment")
+    project = await db.projects.find_one({"project_id": pay["project_id"]})
+    if user["role"] == "staff" and (project or {}).get("studio_id") != user.get("studio_id"):
+        raise HTTPException(403, "Not your studio")
+    await db.payments.delete_one({"order_id": order_id})
+    return {"ok": True}
 
 @api_router.delete("/projects/{project_id}")
 async def delete_project(project_id: str, owner=Depends(require_role("owner"))):
