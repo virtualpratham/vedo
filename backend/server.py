@@ -756,8 +756,15 @@ async def upload_deliverable(project_id: str, file: UploadFile = File(...), user
         raise HTTPException(404, "Not found")
     ensure_access(user, p)
     ext = (file.filename or "file.wav").rsplit(".", 1)[-1].lower()
-    if ext not in ("wav", "mp3", "flac", "aiff"):
-        raise HTTPException(400, "Only audio (wav/mp3/flac/aiff) allowed")
+    # Accept every common music container / codec
+    AUDIO_EXTS = {
+        "wav", "wave", "mp3", "flac", "aiff", "aif", "aifc",
+        "ogg", "oga", "opus", "m4a", "mp4", "aac", "alac",
+        "wma", "wv", "ape", "mka", "amr", "dsd", "dsf", "dff",
+        "mid", "midi", "caf", "au", "snd", "ra", "rm", "8svx",
+    }
+    if ext not in AUDIO_EXTS and not (file.content_type or "").startswith("audio/"):
+        raise HTTPException(400, "Only audio files are allowed")
     path = f"{APP_NAME}/deliverables/{project_id}/{uuid.uuid4().hex}.{ext}"
     data = await file.read()
     result = put_object(path, data, file.content_type or "audio/wav")

@@ -93,7 +93,7 @@ export default function ProjectDetail() {
             <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-display font-bold text-lg">Deliverable</h3>
-                {(user.role === "owner" || (user.role === "staff" && p.assigned_staff === user.user_id)) && (
+                {(user.role === "owner" || user.role === "staff") && (
                   <UploadBtn projectId={id} onDone={() => qc.invalidateQueries({ queryKey: ["proj", id] })} />
                 )}
               </div>
@@ -188,7 +188,7 @@ function UploadBtn({ projectId, onDone }) {
   };
   return (
     <>
-      <input ref={ref} data-testid="upload-file" type="file" accept="audio/*,.wav,.mp3,.flac,.aiff" onChange={onFile} className="hidden" />
+      <input ref={ref} data-testid="upload-file" type="file" accept="audio/*" onChange={onFile} className="hidden" />
       <button data-testid="upload-btn" onClick={() => ref.current?.click()} disabled={busy} className="bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 rounded-md text-sm flex items-center gap-2 disabled:opacity-50">
         <UploadSimple size={16} /> {busy ? "Uploading…" : "Upload deliverable"}
       </button>
