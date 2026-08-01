@@ -171,11 +171,17 @@ class StaffCreate(BaseModel):
     name: str
     studio_id: Optional[str] = None
 
+class SongLink(BaseModel):
+    label: Optional[str] = None
+    url: str
+
 class PortfolioIn(BaseModel):
     artist_name: str
     genre: str
     year: Optional[int] = None
     image_url: Optional[str] = None
+    song_links: Optional[List[SongLink]] = None
+    description: Optional[str] = None
 
 class ProspectIn(BaseModel):
     name: str
@@ -870,6 +876,34 @@ async def create_portfolio_item(body: PortfolioIn, owner=Depends(require_role("o
     await db.portfolio.insert_one(item)
     item.pop("_id", None)
     return item
+
+@api_router.patch("/portfolio/{item_id}")
+async def update_portfolio_item(item_id: str, body: dict, owner=Depends(require_role("owner"))):
+    allowed = ("artist_name", "genre", "year", "image_url", "song_links", "description")
+    updates = {}
+    for k in allowed:
+        if k in body:
+            if k == "song_links" and isinstance(body[k], list):
+                cleaned = []
+                for link in body[k]:
+                    if isinstance(link, dict) and (link.get("url") or "").strip():
+                        cleaned.append({
+                            "label": (link.get("label") or "").strip() or None,
+                            "url": link["url"].strip(),
+                        })
+                updates[k] = cleaned
+            elif k == "year":
+                updates[k] = int(body[k]) if body[k] not in (None, "") else None
+            else:
+                updates[k] = body[k]
+    if not updates:
+        raise HTTPException(400, "Nothing to update")
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    res = await db.portfolio.update_one({"item_id": item_id}, {"$set": updates})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Not found")
+    doc = await db.portfolio.find_one({"item_id": item_id}, {"_id": 0})
+    return doc
 
 @api_router.delete("/portfolio/{item_id}")
 async def delete_portfolio_item(item_id: str, owner=Depends(require_role("owner"))):

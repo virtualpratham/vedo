@@ -1,13 +1,22 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Marquee from "react-fast-marquee";
-import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys, InstagramLogo } from "@phosphor-icons/react";
+import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys, InstagramLogo, YoutubeLogo, SpotifyLogo, LinkSimple } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import ThemeToggle from "../components/ThemeToggle";
 import BrandLogo from "../components/BrandLogo";
+
+// Small helper — guess a platform icon from a URL so links look nice
+function platformIconFor(url = "") {
+  const u = String(url).toLowerCase();
+  if (u.includes("youtu")) return { Icon: YoutubeLogo, color: "text-red-500" };
+  if (u.includes("spotify")) return { Icon: SpotifyLogo, color: "text-emerald-400" };
+  if (u.includes("instagram")) return { Icon: InstagramLogo, color: "text-pink-400" };
+  return { Icon: LinkSimple, color: "text-zinc-300" };
+}
 
 // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 function loginWithGoogle() {
@@ -246,6 +255,29 @@ export default function Landing() {
                       {w.year && <div className="text-[10px] font-mono-jb text-zinc-500">{w.year}</div>}
                     </div>
                     <div className="font-display font-bold text-lg leading-tight truncate">{w.artist_name}</div>
+                    {(w.song_links || []).length > 0 && (
+                      <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
+                        {(w.song_links || []).slice(0, 3).map((s, idx) => {
+                          const info = platformIconFor(s.url);
+                          return (
+                            <a
+                              key={idx}
+                              data-testid={`work-link-${i}-${idx}`}
+                              href={s.url}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              title={s.label || s.url}
+                              className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#E11D48]/60 flex items-center justify-center transition-colors"
+                            >
+                              <info.Icon size={13} weight="fill" className={info.color} />
+                            </a>
+                          );
+                        })}
+                        {w.song_links.length > 3 && (
+                          <span className="text-[10px] font-mono-jb text-zinc-500 ml-1">+{w.song_links.length - 3}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
