@@ -2,7 +2,7 @@ import React from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import { ArrowLeft, MapPin, MicrophoneStage, ArrowRight } from "@phosphor-icons/react";
+import { ArrowLeft, MapPin, MicrophoneStage, ArrowRight, User, Phone } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
 import SlotManager from "../components/SlotManager";
 import BrandLogo from "../components/BrandLogo";
@@ -122,6 +122,29 @@ export default function StudioDetail() {
               <div className="flex justify-between"><span>Payment</span><span className="text-white">50% + 50%</span></div>
               <div className="flex justify-between"><span>Delivery</span><span className="text-white">WAV master</span></div>
             </div>
+
+            {(studio.md_name || studio.md_phone) && (
+              <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]" data-testid="studio-md-card">
+                <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3">Studio contact</div>
+                {studio.md_name && (
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-full bg-[#E11D48]/15 flex items-center justify-center text-[#E11D48]">
+                      <User size={18} weight="fill" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-base truncate">{studio.md_name}</div>
+                      <div className="text-[10px] uppercase tracking-widest text-zinc-500">Managing Director</div>
+                    </div>
+                  </div>
+                )}
+                {studio.md_phone && (
+                  <a href={`tel:${studio.md_phone.replace(/\s+/g, "")}`} className="flex items-center gap-2 text-sm text-zinc-300 hover:text-[#E11D48] transition-colors font-mono-jb" data-testid="studio-md-phone">
+                    <Phone size={14} weight="fill" className="text-[#E11D48]" />
+                    {studio.md_phone}
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>

@@ -21,8 +21,8 @@ export default function AdminStudios() {
   const [expanded, setExpanded] = useState({});
   const [rateExpanded, setRateExpanded] = useState({});
   const [editing, setEditing] = useState(null); // studio_id being edited
-  const [form, setForm] = useState({ name: "", location: "", description: "", image_url: "" });
-  const [editForm, setEditForm] = useState({ name: "", location: "", description: "", image_url: "" });
+  const [form, setForm] = useState({ name: "", location: "", description: "", image_url: "", md_name: "", md_phone: "" });
+  const [editForm, setEditForm] = useState({ name: "", location: "", description: "", image_url: "", md_name: "", md_phone: "" });
 
   const { data: studios = [] } = useQuery({ queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data });
 
@@ -31,7 +31,7 @@ export default function AdminStudios() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["studios"] });
       toast.success("Studio added");
-      setShowForm(false); setForm({ name: "", location: "", description: "", image_url: "" });
+      setShowForm(false); setForm({ name: "", location: "", description: "", image_url: "", md_name: "", md_phone: "" });
     },
     onError: () => toast.error("Failed to add studio"),
   });
@@ -73,6 +73,8 @@ export default function AdminStudios() {
             <Field label="Location"><input data-testid="studio-location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-2.5 focus:border-[#E11D48] focus:outline-none" /></Field>
             <Field label="Image URL"><input data-testid="studio-image" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-2.5 focus:border-[#E11D48] focus:outline-none" /></Field>
             <Field label="Description"><input data-testid="studio-desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-2.5 focus:border-[#E11D48] focus:outline-none" /></Field>
+            <Field label="MD name"><input data-testid="studio-md-name" value={form.md_name} onChange={(e) => setForm({ ...form, md_name: e.target.value })} placeholder="Banti Raja" className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-2.5 focus:border-[#E11D48] focus:outline-none" /></Field>
+            <Field label="MD phone"><input data-testid="studio-md-phone" value={form.md_phone} onChange={(e) => setForm({ ...form, md_phone: e.target.value })} placeholder="+91 9569199592" className="w-full bg-[#05050A] border border-white/10 rounded-md px-4 py-2.5 focus:border-[#E11D48] focus:outline-none font-mono-jb" /></Field>
           </div>
           <button data-testid="save-studio" onClick={() => create.mutate()} disabled={!form.name || !form.location || create.isPending} className="mt-4 bg-[#E11D48] hover:bg-[#F43F5E] px-6 py-2.5 rounded-md text-sm font-semibold disabled:opacity-50">
             {create.isPending ? "Saving…" : "Save studio"}
@@ -114,6 +116,8 @@ export default function AdminStudios() {
                   <input data-testid={`edit-location-${s.studio_id}`} value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} placeholder="Location" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
                   <input data-testid={`edit-image-${s.studio_id}`} value={editForm.image_url} onChange={(e) => setEditForm({ ...editForm, image_url: e.target.value })} placeholder="Image URL" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
                   <input data-testid={`edit-desc-${s.studio_id}`} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} placeholder="Description" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
+                  <input data-testid={`edit-md-name-${s.studio_id}`} value={editForm.md_name} onChange={(e) => setEditForm({ ...editForm, md_name: e.target.value })} placeholder="MD name" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none" />
+                  <input data-testid={`edit-md-phone-${s.studio_id}`} value={editForm.md_phone} onChange={(e) => setEditForm({ ...editForm, md_phone: e.target.value })} placeholder="MD phone" className="bg-[#0F0F14] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none font-mono-jb" />
                 </div>
                 <div className="flex gap-2 mt-3">
                   <button data-testid={`save-edit-${s.studio_id}`} onClick={() => update.mutate({ studio_id: s.studio_id, ...editForm })} className="bg-[#E11D48] hover:bg-[#F43F5E] px-4 py-1.5 rounded text-xs font-semibold">Save</button>

@@ -163,6 +163,8 @@ class StudioIn(BaseModel):
     location: str
     description: Optional[str] = None
     image_url: Optional[str] = None
+    md_name: Optional[str] = None
+    md_phone: Optional[str] = None
 
 class StaffCreate(BaseModel):
     email: EmailStr
@@ -253,9 +255,9 @@ async def logout(request: Request, response: Response):
 
 # ----------------- Studios / Users (admin) -----------------
 DEFAULT_STUDIOS = [
-    {"studio_id": "studio-a", "name": "Vedo Studio A", "location": "Varanasi", "description": "Full-service studio — recording, mixing, mastering & production.", "image_url": "https://images.pexels.com/photos/5749202/pexels-photo-5749202.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"},
-    {"studio_id": "studio-b", "name": "Vedo Studio B", "location": "Patna", "description": "Full-service studio — recording, mixing, mastering & production.", "image_url": "https://images.unsplash.com/photo-1627407660893-fe01f60d44c4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHw0fHxtdXNpYyUyMHByb2R1Y2VyJTIwc3R1ZGlvfGVufDB8fHx8MTc4NTMwMTcwMXww&ixlib=rb-4.1.0&q=85"},
-    {"studio_id": "studio-c", "name": "Vedo Studio C", "location": "Delhi", "description": "Full-service studio — recording, mixing, mastering & production.", "image_url": "https://images.unsplash.com/photo-1518972559570-7cc1309f3229?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHw0fHxyZWNvcmRpbmclMjBzdHVkaW8lMjBjb25zb2xlfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85"},
+    {"studio_id": "studio-a", "name": "Vedo Studios Varanasi", "location": "Varanasi", "description": "Full-service studio — recording, mixing, mastering & production.", "image_url": "https://images.pexels.com/photos/5749202/pexels-photo-5749202.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940", "md_name": "Banti Raja", "md_phone": "+91 9569199592"},
+    {"studio_id": "studio-b", "name": "Vedo Studios Patna", "location": "Patna", "description": "Full-service studio — recording, mixing, mastering & production.", "image_url": "https://images.unsplash.com/photo-1627407660893-fe01f60d44c4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHw0fHxtdXNpYyUyMHByb2R1Y2VyJTIwc3R1ZGlvfGVufDB8fHx8MTc4NTMwMTcwMXww&ixlib=rb-4.1.0&q=85", "md_name": "Ankit Ahir", "md_phone": "+91 8709211713"},
+    {"studio_id": "studio-c", "name": "Vedo Studios Delhi", "location": "Delhi", "description": "Full-service studio — recording, mixing, mastering & production.", "image_url": "https://images.unsplash.com/photo-1518972559570-7cc1309f3229?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHw0fHxyZWNvcmRpbmclMjBzdHVkaW8lMjBjb25zb2xlfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85", "md_name": "Ankit Kumar", "md_phone": "+91 8709211713"},
 ]
 
 # Service catalogue — the owner controls per-studio pricing. These are the fallback rates used
@@ -310,7 +312,7 @@ async def create_studio(body: StudioIn, user=Depends(require_role("owner"))):
 
 @api_router.patch("/studios/{studio_id}")
 async def update_studio(studio_id: str, body: dict, user=Depends(require_role("owner"))):
-    fields = {k: body[k] for k in ("name", "location", "description", "image_url") if k in body}
+    fields = {k: body[k] for k in ("name", "location", "description", "image_url", "md_name", "md_phone") if k in body}
     if "service_rates" in body and isinstance(body["service_rates"], dict):
         current = await db.studios.find_one({"studio_id": studio_id}, {"_id": 0, "service_rates": 1})
         if not current:
