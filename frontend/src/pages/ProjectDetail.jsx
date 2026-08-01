@@ -271,8 +271,8 @@ function PaymentCard({ project, user, halfPaid, fullyPaid, onPaid, onDownloadInv
           amount={((project.quoted_amount_paise || 0) - (project.paid_paise || 0)) / 100}
           done={fullyPaid}
           pending={pendingFinal}
-          disabled={!halfPaid || !project.deliverable_path}
-          disabledLabel={!halfPaid ? "Pay initial first" : !project.deliverable_path ? "Await delivery" : ""}
+          disabled={project.status !== "final_payment_pending"}
+          disabledLabel={!halfPaid ? "Pay initial first" : project.status !== "final_payment_pending" ? "Studio hasn't marked final due" : ""}
           projectId={project.project_id}
           phase="final"
           onPaid={onPaid}
