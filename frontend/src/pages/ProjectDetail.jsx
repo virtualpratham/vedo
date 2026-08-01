@@ -105,23 +105,53 @@ export default function ProjectDetail() {
             </div>
 
             {/* Messages */}
-            <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
-              <h3 className="font-display font-bold text-lg mb-4">Messages</h3>
-              <div className="space-y-3 max-h-80 overflow-y-auto mb-4">
-                {messages.length === 0 && <p className="text-sm text-zinc-500">No messages yet.</p>}
-                {messages.map((m) => (
-                  <div key={m.message_id} className={`flex ${m.user_id === user.user_id ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-[80%] px-4 py-2 rounded-lg ${m.user_id === user.user_id ? "bg-[#E11D48] text-white" : "bg-white/5 text-zinc-200"}`}>
-                      <div className="text-[10px] uppercase tracking-widest opacity-70 mb-1">{m.user_name} · {m.role}</div>
-                      <div className="text-sm">{m.text}</div>
-                    </div>
-                  </div>
-                ))}
+            <div className="border border-white/10 rounded-lg overflow-hidden bg-[#0F0F14]">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
+                <h3 className="font-display font-bold text-lg">Messages</h3>
+                <span className="text-[10px] font-mono-jb text-zinc-500 uppercase tracking-widest">{messages.length} thread</span>
               </div>
-              <div className="flex gap-2">
-                <input data-testid="msg-input" value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => e.key === "Enter" && msg.trim() && sendMsg.mutate()} placeholder="Type a message…" className="flex-1 bg-[#05050A] border border-white/10 rounded-md px-4 py-2 focus:border-[#E11D48] focus:outline-none text-sm" />
-                <button data-testid="msg-send" onClick={() => msg.trim() && sendMsg.mutate()} className="bg-[#E11D48] hover:bg-[#F43F5E] px-4 rounded-md">
-                  <PaperPlaneTilt weight="fill" size={16} />
+              <div className="msg-scroll px-5 py-5 space-y-4 max-h-[380px] overflow-y-auto">
+                {messages.length === 0 && (
+                  <div className="text-center py-10">
+                    <PaperPlaneTilt size={22} weight="duotone" className="mx-auto text-zinc-500 mb-2" />
+                    <p className="text-sm text-zinc-500">No messages yet. Say hi to the studio.</p>
+                  </div>
+                )}
+                {messages.map((m) => {
+                  const mine = m.user_id === user.user_id;
+                  const initial = (m.user_name || "?").trim()[0]?.toUpperCase();
+                  const when = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+                  return (
+                    <div key={m.message_id} className={`flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${mine ? "bg-[#E11D48] text-white" : "msg-avatar"}`}>{initial}</div>
+                      <div className={`max-w-[75%] ${mine ? "items-end" : "items-start"} flex flex-col gap-0.5`}>
+                        <div className={`text-[10px] font-bold uppercase tracking-widest text-zinc-500 px-1 ${mine ? "text-right" : ""}`}>
+                          {m.user_name} · <span className="text-zinc-500">{m.role}</span>{when ? <> · <span className="font-mono-jb normal-case tracking-normal">{when}</span></> : null}
+                        </div>
+                        <div className={`px-3.5 py-2.5 rounded-2xl leading-snug ${mine ? "bg-[#E11D48] text-white rounded-br-md msg-mine-shadow" : "msg-other rounded-bl-md"}`}>
+                          <div className="text-sm whitespace-pre-wrap break-words">{m.text}</div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="border-t border-white/10 px-4 py-3 flex gap-2 msg-composer">
+                <input
+                  data-testid="msg-input"
+                  value={msg}
+                  onChange={(e) => setMsg(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && msg.trim() && sendMsg.mutate()}
+                  placeholder="Type a message…"
+                  className="flex-1 bg-transparent border border-white/10 rounded-lg px-4 py-2.5 focus:border-[#E11D48] focus:outline-none text-sm placeholder:text-zinc-500"
+                />
+                <button
+                  data-testid="msg-send"
+                  disabled={!msg.trim() || sendMsg.isPending}
+                  onClick={() => msg.trim() && sendMsg.mutate()}
+                  className="bg-[#E11D48] hover:bg-[#F43F5E] disabled:opacity-40 disabled:cursor-not-allowed px-4 rounded-lg flex items-center gap-1 text-sm font-semibold text-white transition-all active:scale-95"
+                >
+                  <PaperPlaneTilt weight="fill" size={16} /> Send
                 </button>
               </div>
             </div>
