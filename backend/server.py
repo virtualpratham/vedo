@@ -713,11 +713,22 @@ async def reject_payment(order_id: str, user=Depends(require_role("owner", "staf
     pay = await db.payments.find_one({"order_id": order_id})
     if not pay:
         raise HTTPException(404, "Payment not found")
-    if pay.get("status") == "paid":
-        raise HTTPException(400, "Cannot delete a confirmed payment")
     project = await db.projects.find_one({"project_id": pay["project_id"]})
-    if user["role"] == "staff" and (project or {}).get("studio_id") != user.get("studio_id"):
-        raise HTTPException(403, "Not your studio")
+    if user["role"] == "staff":
+        # Staff cannot touch a confirmed/paid payment and can only manage payments in their studio
+        if pay.get("status") == "paid":
+            raise HTTPException(400, "Only the owner can delete a confirmed payment")
+        if (project or {}).get("studio_id") != user.get("studio_id"):
+            raise HTTPException(403, "Not your studio")
+    # If the payment was confirmed, roll back its amount from the project ledger
+    if pay.get("status") == "paid" and project:
+        new_paid = max(0, int(project.get("paid_paise", 0)) - int(pay.get("amount_paise", 0)))
+        now = datetime.now(timezone.utc).isoformat()
+        await db.projects.update_one(
+            {"project_id": project["project_id"]},
+            {"$set": {"paid_paise": new_paid, "updated_at": now},
+             "$push": {"history": {"status": project.get("status"), "at": now, "by": user["user_id"], "note": f"Payment {order_id} deleted (rollback Rs. {int(pay.get('amount_paise', 0)) // 100:,})"}}}
+        )
     await db.payments.delete_one({"order_id": order_id})
     return {"ok": True}
 
