@@ -865,8 +865,24 @@ async def list_payments(user=Depends(require_role("owner"))):
 # ----------------- Portfolio (public "Work" section) -----------------
 @api_router.get("/portfolio")
 async def list_portfolio():
-    items = await db.portfolio.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
-    return items
+    # Sort by explicit `order` (ascending) first; items without an order fall back to newest first
+    items = await db.portfolio.find({}, {"_id": 0}).to_list(500)
+    items.sort(key=lambda it: (it.get("order") if isinstance(it.get("order"), (int, float)) else 10**9, it.get("created_at") or ""), reverse=False)
+    # Newest-first for the fallback bucket: reverse those with default order sentinel
+    ordered = [it for it in items if isinstance(it.get("order"), (int, float))]
+    unordered = [it for it in items if not isinstance(it.get("order"), (int, float))]
+    unordered.sort(key=lambda it: it.get("created_at") or "", reverse=True)
+    return ordered + unordered
+
+@api_router.patch("/portfolio/reorder")
+async def reorder_portfolio(body: dict, owner=Depends(require_role("owner"))):
+    ids = body.get("item_ids") or []
+    if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):
+        raise HTTPException(400, "item_ids must be a list of strings")
+    now = datetime.now(timezone.utc).isoformat()
+    for idx, item_id in enumerate(ids):
+        await db.portfolio.update_one({"item_id": item_id}, {"$set": {"order": idx, "updated_at": now}})
+    return {"ok": True, "count": len(ids)}
 
 @api_router.post("/portfolio")
 async def create_portfolio_item(body: PortfolioIn, owner=Depends(require_role("owner"))):

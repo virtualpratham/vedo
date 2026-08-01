@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { Plus, MusicNotes, X, PencilSimple, LinkSimple, YoutubeLogo, SpotifyLogo, InstagramLogo, ArrowSquareOut, Trash } from "@phosphor-icons/react";
+import { Plus, MusicNotes, X, PencilSimple, LinkSimple, YoutubeLogo, SpotifyLogo, InstagramLogo, ArrowSquareOut, Trash, DotsSix, CaretUp, CaretDown, FloppyDisk } from "@phosphor-icons/react";
 import ConfirmDelete from "../../components/ConfirmDelete";
 
 // Guess a platform icon from a URL so links look nice inline
@@ -18,10 +18,40 @@ export default function AdminPortfolio() {
   const qc = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [reorderMode, setReorderMode] = useState(false);
+  const [localOrder, setLocalOrder] = useState([]);
   const [form, setForm] = useState({ artist_name: "", genre: "", year: "", image_url: "" });
 
   const { data: works = [] } = useQuery({
     queryKey: ["portfolio"], queryFn: async () => (await api.get("/portfolio")).data,
+  });
+
+  // Keep local order in sync when server data comes in or reorder mode toggles on
+  useEffect(() => {
+    if (!reorderMode) setLocalOrder(works.map((w) => w.item_id));
+  }, [works, reorderMode]);
+
+  const displayed = reorderMode
+    ? localOrder.map((id) => works.find((w) => w.item_id === id)).filter(Boolean)
+    : works;
+
+  const move = (idx, dir) => {
+    const j = idx + dir;
+    if (j < 0 || j >= localOrder.length) return;
+    const next = [...localOrder];
+    [next[idx], next[j]] = [next[j], next[idx]];
+    setLocalOrder(next);
+  };
+
+  const saveOrder = useMutation({
+    mutationFn: async () => api.patch("/portfolio/reorder", { item_ids: localOrder }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["portfolio"] });
+      qc.invalidateQueries({ queryKey: ["portfolio-public"] });
+      toast.success("Order saved");
+      setReorderMode(false);
+    },
+    onError: (e) => toast.error(e.response?.data?.detail || "Failed to save order"),
   });
 
   const add = useMutation({
@@ -58,11 +88,54 @@ export default function AdminPortfolio() {
           <h1 className="font-display font-black text-4xl tracking-tighter">Work</h1>
           <p className="text-zinc-500 mt-2 max-w-2xl">Artists & releases shown in the public "Work" section on your landing page.</p>
         </div>
-        <button data-testid="add-work-btn" onClick={() => setShowAdd(!showAdd)} className="bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2.5 rounded-md text-sm font-semibold flex items-center gap-2 transition-all active:scale-95">
-          {showAdd ? <X weight="bold" size={16} /> : <Plus weight="bold" size={16} />}
-          {showAdd ? "Cancel" : "Add work"}
-        </button>
+        <div className="flex items-center gap-2">
+          {works.length > 1 && !showAdd && (
+            reorderMode ? (
+              <>
+                <button
+                  data-testid="save-order-btn"
+                  onClick={() => saveOrder.mutate()}
+                  disabled={saveOrder.isPending}
+                  className="bg-emerald-500 hover:bg-emerald-400 text-black px-4 py-2.5 rounded-md text-sm font-bold flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
+                >
+                  <FloppyDisk weight="fill" size={16} /> {saveOrder.isPending ? "Saving…" : "Save order"}
+                </button>
+                <button
+                  data-testid="cancel-reorder-btn"
+                  onClick={() => { setReorderMode(false); setLocalOrder(works.map((w) => w.item_id)); }}
+                  className="border border-white/10 hover:bg-white/5 px-4 py-2.5 rounded-md text-sm font-semibold flex items-center gap-2"
+                >
+                  <X weight="bold" size={14} /> Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                data-testid="reorder-btn"
+                onClick={() => { setReorderMode(true); setEditingId(null); }}
+                className="border border-white/10 hover:border-[#E11D48] hover:text-[#E11D48] px-4 py-2.5 rounded-md text-sm font-semibold flex items-center gap-2 transition-all active:scale-95"
+              >
+                <DotsSix weight="bold" size={16} /> Rearrange
+              </button>
+            )
+          )}
+          {!reorderMode && (
+            <button data-testid="add-work-btn" onClick={() => setShowAdd(!showAdd)} className="bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2.5 rounded-md text-sm font-semibold flex items-center gap-2 transition-all active:scale-95">
+              {showAdd ? <X weight="bold" size={16} /> : <Plus weight="bold" size={16} />}
+              {showAdd ? "Cancel" : "Add work"}
+            </button>
+          )}
+        </div>
       </header>
+
+      {reorderMode && (
+        <div className="mb-6 p-4 rounded-lg border border-[#E11D48]/30 bg-[#E11D48]/5 text-sm text-zinc-300 flex items-start gap-3">
+          <DotsSix size={18} className="text-[#E11D48] shrink-0 mt-0.5" weight="bold" />
+          <div>
+            <div className="font-display font-bold mb-1">Rearrange mode</div>
+            <div className="text-xs text-zinc-500">Use the up / down arrows on each card to reorder. This is the order artists appear on the public "Work" section of the landing page. Hit <span className="text-emerald-400 font-semibold">Save order</span> when you're done.</div>
+          </div>
+        </div>
+      )}
 
       {showAdd && (
         <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14] mb-8 max-w-3xl">
@@ -99,10 +172,15 @@ export default function AdminPortfolio() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {works.map((w) => (
+          {displayed.map((w, idx) => (
             <PortfolioCard
               key={w.item_id}
               work={w}
+              index={idx}
+              total={displayed.length}
+              reorderMode={reorderMode}
+              onMoveUp={() => move(idx, -1)}
+              onMoveDown={() => move(idx, 1)}
               isEditing={editingId === w.item_id}
               onEdit={() => setEditingId(w.item_id)}
               onCancel={() => setEditingId(null)}
@@ -116,10 +194,15 @@ export default function AdminPortfolio() {
   );
 }
 
-function PortfolioCard({ work, isEditing, onEdit, onCancel, onDelete, onSaved }) {
+function PortfolioCard({ work, index, total, reorderMode, onMoveUp, onMoveDown, isEditing, onEdit, onCancel, onDelete, onSaved }) {
   if (isEditing) return <EditForm work={work} onCancel={onCancel} onSaved={onSaved} />;
   return (
-    <div data-testid={`portfolio-${work.item_id}`} className="border border-white/10 rounded-lg overflow-hidden bg-[#0F0F14] group relative flex">
+    <div data-testid={`portfolio-${work.item_id}`} className={`border rounded-lg overflow-hidden bg-[#0F0F14] group relative flex ${reorderMode ? "border-[#E11D48]/30" : "border-white/10"}`}>
+      {reorderMode && (
+        <div className="absolute top-2 left-2 z-10 text-[10px] font-mono-jb font-bold bg-[#E11D48] text-white rounded-full w-6 h-6 flex items-center justify-center shadow-lg">
+          {index + 1}
+        </div>
+      )}
       {work.image_url ? (
         <div className="w-32 h-32 shrink-0 overflow-hidden">
           <img src={work.image_url} alt={work.artist_name} className="w-full h-full object-cover" />
@@ -149,10 +232,35 @@ function PortfolioCard({ work, isEditing, onEdit, onCancel, onDelete, onSaved })
         </div>
       </div>
       <div className="flex flex-col p-2 gap-1">
-        <button data-testid={`edit-${work.item_id}`} onClick={onEdit} className="w-8 h-8 rounded bg-white/5 hover:bg-[#E11D48] hover:text-white flex items-center justify-center transition-colors" title="Edit">
-          <PencilSimple size={14} weight="bold" />
-        </button>
-        <ConfirmDelete testId={`delete-${work.item_id}`} onConfirm={onDelete} className="w-8 h-8 rounded bg-white/5 hover:bg-red-600" />
+        {reorderMode ? (
+          <>
+            <button
+              data-testid={`move-up-${work.item_id}`}
+              onClick={onMoveUp}
+              disabled={index === 0}
+              className="w-8 h-8 rounded bg-white/5 hover:bg-[#E11D48] hover:text-white flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              title="Move up"
+            >
+              <CaretUp size={14} weight="bold" />
+            </button>
+            <button
+              data-testid={`move-down-${work.item_id}`}
+              onClick={onMoveDown}
+              disabled={index === total - 1}
+              className="w-8 h-8 rounded bg-white/5 hover:bg-[#E11D48] hover:text-white flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              title="Move down"
+            >
+              <CaretDown size={14} weight="bold" />
+            </button>
+          </>
+        ) : (
+          <>
+            <button data-testid={`edit-${work.item_id}`} onClick={onEdit} className="w-8 h-8 rounded bg-white/5 hover:bg-[#E11D48] hover:text-white flex items-center justify-center transition-colors" title="Edit">
+              <PencilSimple size={14} weight="bold" />
+            </button>
+            <ConfirmDelete testId={`delete-${work.item_id}`} onConfirm={onDelete} className="w-8 h-8 rounded bg-white/5 hover:bg-red-600" />
+          </>
+        )}
       </div>
     </div>
   );
