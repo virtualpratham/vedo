@@ -2,14 +2,24 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { Plus, X, CaretDown, CaretUp, PencilSimple } from "@phosphor-icons/react";
+import { Plus, X, CaretDown, CaretUp, PencilSimple, CurrencyInr } from "@phosphor-icons/react";
 import SlotManager from "../../components/SlotManager";
 import ConfirmDelete from "../../components/ConfirmDelete";
+
+const SERVICE_CATALOG = [
+  { id: "recording", label: "Recording" },
+  { id: "mixing", label: "Mixing" },
+  { id: "mastering", label: "Mastering" },
+  { id: "full-production", label: "Full Production" },
+  { id: "lyrics", label: "Lyrics" },
+  { id: "composition", label: "Composition" },
+];
 
 export default function AdminStudios() {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [expanded, setExpanded] = useState({});
+  const [rateExpanded, setRateExpanded] = useState({});
   const [editing, setEditing] = useState(null); // studio_id being edited
   const [form, setForm] = useState({ name: "", location: "", description: "", image_url: "" });
   const [editForm, setEditForm] = useState({ name: "", location: "", description: "", image_url: "" });
@@ -39,6 +49,7 @@ export default function AdminStudios() {
   });
 
   const toggle = (id) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
+  const toggleRates = (id) => setRateExpanded((e) => ({ ...e, [id]: !e[id] }));
   const startEdit = (s) => { setEditing(s.studio_id); setEditForm({ name: s.name, location: s.location, description: s.description || "", image_url: s.image_url || "" }); };
 
   return (
@@ -47,7 +58,7 @@ export default function AdminStudios() {
         <div>
           <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-3">Locations</div>
           <h1 className="font-display font-black text-4xl tracking-tighter">Studios</h1>
-          <p className="text-zinc-500 mt-2 max-w-2xl">Manage locations and per-studio session slots.</p>
+          <p className="text-zinc-500 mt-2 max-w-2xl">Manage locations, per-studio session slots and the rate you charge for each service.</p>
         </div>
         <button data-testid="new-studio-btn" onClick={() => setShowForm(!showForm)} className="bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2.5 rounded-md text-sm font-semibold flex items-center gap-2 transition-all active:scale-95">
           {showForm ? <X weight="bold" size={16} /> : <Plus weight="bold" size={16} />}
@@ -81,9 +92,12 @@ export default function AdminStudios() {
                 <div className="font-display font-bold text-xl">{s.name}</div>
                 <p className="text-sm text-zinc-500 truncate">{s.description}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-end">
                 <button data-testid={`edit-studio-${s.studio_id}`} onClick={() => startEdit(s)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
                   <PencilSimple size={12} weight="bold" /> Edit
+                </button>
+                <button data-testid={`toggle-rates-${s.studio_id}`} onClick={() => toggleRates(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
+                  <CurrencyInr size={12} weight="bold" /> {rateExpanded[s.studio_id] ? "Hide rates" : "Rates"}
                 </button>
                 <ConfirmDelete testId={`del-studio-${s.studio_id}`} onConfirm={() => remove.mutate(s.studio_id)} />
                 <button data-testid={`toggle-slots-${s.studio_id}`} onClick={() => toggle(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
@@ -107,6 +121,9 @@ export default function AdminStudios() {
                 </div>
               </div>
             )}
+            {rateExpanded[s.studio_id] && (
+              <RateEditor studio={s} onSave={(rates) => update.mutate({ studio_id: s.studio_id, service_rates: rates })} saving={update.isPending} />
+            )}
             {expanded[s.studio_id] && (
               <div className="border-t border-white/10 p-5 bg-[#05050A]">
                 <SlotManager studioId={s.studio_id} canEdit={true} />
@@ -114,6 +131,56 @@ export default function AdminStudios() {
             )}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function RateEditor({ studio, onSave, saving }) {
+  const initial = SERVICE_CATALOG.reduce((acc, s) => {
+    acc[s.id] = studio?.service_rates?.[s.id] ?? 0;
+    return acc;
+  }, {});
+  const [rates, setRates] = useState(initial);
+  const dirty = SERVICE_CATALOG.some((s) => Number(rates[s.id]) !== Number(initial[s.id]));
+
+  return (
+    <div className="border-t border-white/10 p-5 bg-[#05050A]">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <div className="text-xs font-bold uppercase tracking-widest text-[#E11D48] mb-1">Service rates for {studio.name}</div>
+          <p className="text-xs text-zinc-500">These are the prices that show up on the public studio page and in the application form when this studio is selected.</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {SERVICE_CATALOG.map((s) => (
+          <div key={s.id} className="border border-white/10 rounded-md bg-[#0F0F14] p-3">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">{s.label}</div>
+            <div className="flex items-center gap-1">
+              <span className="font-mono-jb text-zinc-500 text-sm">₹</span>
+              <input
+                data-testid={`rate-${studio.studio_id}-${s.id}`}
+                type="number"
+                min={0}
+                step={500}
+                value={rates[s.id]}
+                onChange={(e) => setRates({ ...rates, [s.id]: e.target.value === "" ? "" : Number(e.target.value) })}
+                className="w-full bg-transparent border-0 focus:ring-0 focus:outline-none font-mono-jb text-white text-lg"
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2 mt-4">
+        <button
+          data-testid={`save-rates-${studio.studio_id}`}
+          disabled={!dirty || saving}
+          onClick={() => onSave(SERVICE_CATALOG.reduce((acc, s) => { acc[s.id] = Number(rates[s.id]) || 0; return acc; }, {}))}
+          className="bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2 rounded text-xs font-semibold disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save rates"}
+        </button>
+        {dirty && <button onClick={() => setRates(initial)} className="text-zinc-500 hover:text-white px-3 py-2 text-xs">Reset</button>}
       </div>
     </div>
   );

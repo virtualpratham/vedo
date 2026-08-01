@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -9,12 +9,12 @@ import { Popover, PopoverTrigger, PopoverContent } from "../components/ui/popove
 import { Calendar } from "../components/ui/calendar";
 
 const SERVICES = [
-  { id: "recording", label: "Recording", price: 15000 },
-  { id: "mixing", label: "Mixing", price: 20000 },
-  { id: "mastering", label: "Mastering", price: 10000 },
-  { id: "full-production", label: "Full Production", price: 60000 },
-  { id: "lyrics", label: "Lyrics", price: 5000 },
-  { id: "composition", label: "Composition", price: 12000 },
+  { id: "recording", label: "Recording" },
+  { id: "mixing", label: "Mixing" },
+  { id: "mastering", label: "Mastering" },
+  { id: "full-production", label: "Full Production" },
+  { id: "lyrics", label: "Lyrics" },
+  { id: "composition", label: "Composition" },
 ];
 
 export default function Apply() {
@@ -26,7 +26,7 @@ export default function Apply() {
     title: "", genre: "", service: "recording",
     studio_id: params.get("studio_id") || "",
     session_date: params.get("date") || "",
-    notes: "", reference_url: "", quoted_amount: 15000,
+    notes: "", reference_url: "", quoted_amount: 0,
     slot_id: params.get("slot_id") || "",
   });
   const [submitting, setSubmitting] = useState(false);
@@ -34,6 +34,23 @@ export default function Apply() {
   const { data: studios = [] } = useQuery({
     queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data,
   });
+
+  const selectedStudio = studios.find((s) => s.studio_id === form.studio_id);
+  const rateFor = (svc) => selectedStudio?.service_rates?.[svc] ?? null;
+  // "from" price when no studio picked yet: min across all studios (fallback = 0 while loading)
+  const minRateFor = (svc) => {
+    const arr = studios.map((s) => s.service_rates?.[svc]).filter((n) => typeof n === "number");
+    return arr.length ? Math.min(...arr) : null;
+  };
+
+  // Keep quoted_amount in sync with selected studio + service
+  useEffect(() => {
+    const rate = rateFor(form.service);
+    if (rate != null && rate !== form.quoted_amount) {
+      setForm((f) => ({ ...f, quoted_amount: rate }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.studio_id, form.service, studios]);
 
   // If a slot is pre-selected, fetch it to display a summary
   const slotSummary = params.get("slot_id") ? {
@@ -49,6 +66,7 @@ export default function Apply() {
   const submit = async (e) => {
     e.preventDefault();
     if (!form.title || !form.studio_id) { toast.error("Fill title & studio"); return; }
+    if (!form.quoted_amount) { toast.error("Pick a service & studio to get a price"); return; }
     setSubmitting(true);
     try {
       const { data } = await api.post("/projects", form);
@@ -112,16 +130,22 @@ export default function Apply() {
           </div>
           <Field label="Service">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              {SERVICES.map((s) => (
-                <button key={s.id} type="button" data-testid={`service-${s.id}`}
-                  onClick={() => setForm({ ...form, service: s.id, quoted_amount: s.price })}
-                  className={`p-4 rounded-md border text-left transition-all ${form.service === s.id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
-                  <MusicNotes size={20} className="text-[#E11D48] mb-2" />
-                  <div className="font-semibold text-sm">{s.label}</div>
-                  <div className="text-xs text-zinc-500 mt-1">from ₹{s.price.toLocaleString()}</div>
-                </button>
-              ))}
+              {SERVICES.map((s) => {
+                const rate = form.studio_id ? rateFor(s.id) : minRateFor(s.id);
+                return (
+                  <button key={s.id} type="button" data-testid={`service-${s.id}`}
+                    onClick={() => setForm({ ...form, service: s.id, quoted_amount: rateFor(s.id) ?? form.quoted_amount })}
+                    className={`p-4 rounded-md border text-left transition-all ${form.service === s.id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
+                    <MusicNotes size={20} className="text-[#E11D48] mb-2" />
+                    <div className="font-semibold text-sm">{s.label}</div>
+                    <div className="text-xs text-zinc-500 mt-1">
+                      {rate != null ? (form.studio_id ? `₹${rate.toLocaleString()}` : `from ₹${rate.toLocaleString()}`) : "—"}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
+            {!form.studio_id && <p className="text-[11px] text-zinc-500 mt-2">Prices are the lowest across our studios. Pick a studio below to see its exact rate.</p>}
           </Field>
           <Field label="Studio">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">

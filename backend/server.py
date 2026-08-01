@@ -258,26 +258,52 @@ DEFAULT_STUDIOS = [
     {"studio_id": "studio-c", "name": "Vedo Studio C", "location": "Delhi", "description": "Full-service studio — recording, mixing, mastering & production.", "image_url": "https://images.unsplash.com/photo-1518972559570-7cc1309f3229?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHw0fHxyZWNvcmRpbmclMjBzdHVkaW8lMjBjb25zb2xlfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85"},
 ]
 
+# Service catalogue — the owner controls per-studio pricing. These are the fallback rates used
+# when a studio has no override set for a given service.
+SERVICE_IDS = ["recording", "mixing", "mastering", "full-production", "lyrics", "composition"]
+DEFAULT_SERVICE_RATES = {
+    "recording": 15000,
+    "mixing": 20000,
+    "mastering": 10000,
+    "full-production": 60000,
+    "lyrics": 5000,
+    "composition": 12000,
+}
+
+def with_default_rates(studio: dict) -> dict:
+    rates = dict(DEFAULT_SERVICE_RATES)
+    rates.update(studio.get("service_rates") or {})
+    # keep only known services
+    studio["service_rates"] = {k: int(rates.get(k, DEFAULT_SERVICE_RATES[k])) for k in SERVICE_IDS}
+    return studio
+
 async def seed_studios():
     for s in DEFAULT_STUDIOS:
-        await db.studios.update_one({"studio_id": s["studio_id"]}, {"$setOnInsert": s}, upsert=True)
+        payload = {**s, "service_rates": DEFAULT_SERVICE_RATES}
+        await db.studios.update_one({"studio_id": s["studio_id"]}, {"$setOnInsert": payload}, upsert=True)
+        # ensure existing docs also have service_rates
+        await db.studios.update_one(
+            {"studio_id": s["studio_id"], "service_rates": {"$exists": False}},
+            {"$set": {"service_rates": DEFAULT_SERVICE_RATES}}
+        )
 
 @api_router.get("/studios")
 async def list_studios():
     items = await db.studios.find({}, {"_id": 0}).to_list(100)
-    return items
+    return [with_default_rates(s) for s in items]
 
 @api_router.get("/studios/{studio_id}")
 async def get_studio(studio_id: str):
     s = await db.studios.find_one({"studio_id": studio_id}, {"_id": 0})
     if not s:
         raise HTTPException(404, "Studio not found")
-    return s
+    return with_default_rates(s)
 
 @api_router.post("/studios")
 async def create_studio(body: StudioIn, user=Depends(require_role("owner"))):
     s = body.model_dump()
     s["studio_id"] = f"studio-{uuid.uuid4().hex[:6]}"
+    s["service_rates"] = dict(DEFAULT_SERVICE_RATES)
     await db.studios.insert_one(s)
     s.pop("_id", None)
     return s
@@ -285,6 +311,22 @@ async def create_studio(body: StudioIn, user=Depends(require_role("owner"))):
 @api_router.patch("/studios/{studio_id}")
 async def update_studio(studio_id: str, body: dict, user=Depends(require_role("owner"))):
     fields = {k: body[k] for k in ("name", "location", "description", "image_url") if k in body}
+    if "service_rates" in body and isinstance(body["service_rates"], dict):
+        current = await db.studios.find_one({"studio_id": studio_id}, {"_id": 0, "service_rates": 1})
+        if not current:
+            raise HTTPException(404, "Studio not found")
+        merged = dict(DEFAULT_SERVICE_RATES)
+        merged.update(current.get("service_rates") or {})
+        for k, v in body["service_rates"].items():
+            if k in SERVICE_IDS:
+                try:
+                    n = int(v)
+                    if n < 0:
+                        raise ValueError()
+                    merged[k] = n
+                except (TypeError, ValueError):
+                    raise HTTPException(400, f"Invalid rate for {k}")
+        fields["service_rates"] = merged
     if not fields:
         raise HTTPException(400, "Nothing to update")
     res = await db.studios.update_one({"studio_id": studio_id}, {"$set": fields})

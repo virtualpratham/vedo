@@ -68,21 +68,24 @@ export default function StudioDetail() {
               <div className="text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-4">Services offered</div>
               <div className="grid sm:grid-cols-2 gap-3">
                 {[
-                  { name: "Recording", price: "from ₹15,000", desc: "Live tracking, vocals, instruments" },
-                  { name: "Mixing", price: "from ₹20,000", desc: "Analog & hybrid mixing" },
-                  { name: "Mastering", price: "from ₹10,000", desc: "Streaming-ready loudness" },
-                  { name: "Full Production", price: "from ₹60,000", desc: "End-to-end from beats to master" },
-                  { name: "Lyrics", price: "from ₹5,000", desc: "Original songwriting in your voice" },
-                  { name: "Composition", price: "from ₹12,000", desc: "Melody, chords & full arrangement" },
-                ].map((s) => (
-                  <div key={s.name} className="border border-white/10 rounded-lg p-4 bg-[#0F0F14] hover:border-[#E11D48]/50 transition-colors">
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="font-display font-bold">{s.name}</div>
-                      <div className="text-xs font-mono-jb text-[#E11D48]">{s.price}</div>
+                  { id: "recording", name: "Recording", desc: "Live tracking, vocals, instruments" },
+                  { id: "mixing", name: "Mixing", desc: "Analog & hybrid mixing" },
+                  { id: "mastering", name: "Mastering", desc: "Streaming-ready loudness" },
+                  { id: "full-production", name: "Full Production", desc: "End-to-end from beats to master" },
+                  { id: "lyrics", name: "Lyrics", desc: "Original songwriting in your voice" },
+                  { id: "composition", name: "Composition", desc: "Melody, chords & full arrangement" },
+                ].map((s) => {
+                  const rate = studio.service_rates?.[s.id];
+                  return (
+                    <div key={s.id} className="border border-white/10 rounded-lg p-4 bg-[#0F0F14] hover:border-[#E11D48]/50 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="font-display font-bold">{s.name}</div>
+                        <div className="text-xs font-mono-jb text-[#E11D48]">{rate != null ? `₹${rate.toLocaleString()}` : "—"}</div>
+                      </div>
+                      <div className="text-xs text-zinc-500">{s.desc}</div>
                     </div>
-                    <div className="text-xs text-zinc-500">{s.desc}</div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
