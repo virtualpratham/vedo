@@ -74,9 +74,9 @@ export default function Landing() {
       </nav>
 
       {/* Hero */}
-      <section className="relative min-h-screen flex items-end overflow-hidden grain pt-16">
+      <section className="hero-dark relative min-h-screen flex items-end overflow-hidden grain pt-16">
         <img src="https://images.unsplash.com/photo-1518972559570-7cc1309f3229?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHw0fHxyZWNvcmRpbmclMjBzdHVkaW8lMjBjb25zb2xlfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85" alt="" className="absolute inset-0 w-full h-full object-cover opacity-40" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#05050A] via-[#05050A]/60 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#05050A] via-[#05050A]/60 to-transparent hero-scrim" />
         <div className="relative z-10 max-w-[1400px] mx-auto px-6 lg:px-12 pb-24 w-full">
           <div className="max-w-4xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.3em] uppercase text-[#E11D48] mb-6">
@@ -117,7 +117,7 @@ export default function Landing() {
             "Aradhya Music Zone", "SFC Music", "Aadishakti Films",
             "SRK Music", "Yashi Films", "IVY Music", "DRJ Records",
           ].map((w, i) => (
-            <span key={i} className="font-display font-black text-3xl sm:text-4xl tracking-tight mx-8 text-white/30 hover:text-[#E11D48] transition-colors whitespace-nowrap">
+            <span key={i} className="marquee-item font-display font-black text-3xl sm:text-4xl tracking-tight mx-8 whitespace-nowrap transition-colors">
               {w} <span className="text-[#E11D48]">*</span>
             </span>
           ))}

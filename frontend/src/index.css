@@ -123,6 +123,39 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15
 html[data-theme="light"] .grain::before { opacity: 0.08 !important; }
 html[data-theme="light"] audio::-webkit-media-controls-panel { background: #F4F4F5; }
 
+/* ----- Hero section: keep text light in BOTH themes because it sits on a dark image ----- */
+.hero-dark { background: #05050A; }
+.hero-dark h1, .hero-dark p, .hero-dark a, .hero-dark span, .hero-dark .text-white { color: #FFFFFF; }
+html[data-theme="light"] .hero-dark { background: #05050A !important; }
+html[data-theme="light"] .hero-dark .text-white { color: #FFFFFF !important; }
+html[data-theme="light"] .hero-dark .text-zinc-300 { color: rgba(255,255,255,0.85) !important; }
+html[data-theme="light"] .hero-dark .text-zinc-400 { color: rgba(255,255,255,0.75) !important; }
+html[data-theme="light"] .hero-dark .text-zinc-500 { color: rgba(255,255,255,0.65) !important; }
+html[data-theme="light"] .hero-dark .text-white\/80 { color: rgba(255,255,255,0.85) !important; }
+html[data-theme="light"] .hero-dark .border-white\/20 { border-color: rgba(255,255,255,0.25) !important; }
+html[data-theme="light"] .hero-dark .border-white\/5 { border-color: rgba(255,255,255,0.08) !important; }
+html[data-theme="light"] .hero-scrim { background: linear-gradient(to top, #05050A, rgba(5,5,10,0.6), transparent) !important; }
+
+/* ----- Marquee: switch fade & label colors so it stays readable in light mode ----- */
+.marquee-item { color: rgba(255,255,255,0.35); }
+.marquee-item:hover { color: #E11D48; }
+html[data-theme="light"] .marquee-gradient { background: #FAFAFA; }
+html[data-theme="light"] .marquee-gradient::before { background: linear-gradient(90deg, #FAFAFA, transparent) !important; }
+html[data-theme="light"] .marquee-gradient::after { background: linear-gradient(-90deg, #FAFAFA, transparent) !important; }
+html[data-theme="light"] .marquee-item { color: #71717A !important; }
+html[data-theme="light"] .marquee-item:hover { color: #E11D48 !important; }
+
+/* ----- Nav backdrop in light mode ----- */
+html[data-theme="light"] nav.backdrop-blur-xl { background: rgba(255,255,255,0.85) !important; border-color: rgba(0,0,0,0.06) !important; }
+html[data-theme="light"] .text-white\/80 { color: #3F3F46 !important; }
+html[data-theme="light"] .text-white\/30 { color: rgba(24,24,27,0.45) !important; }
+html[data-theme="light"] .text-white\/50 { color: rgba(24,24,27,0.55) !important; }
+html[data-theme="light"] .text-white\/70 { color: rgba(24,24,27,0.7) !important; }
+
+/* ----- Sign-in pill in light mode: give it structure ----- */
+html[data-theme="light"] button.bg-white { background: #18181B !important; color: #FFFFFF !important; }
+html[data-theme="light"] button.bg-white:hover { background: #E11D48 !important; }
+
 /* Brand logo — the wordmark PNG is transparent; no filter needed */
 .vedo-brand__img { filter: none; }
 
