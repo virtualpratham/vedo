@@ -94,11 +94,21 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Marquee */}
-      <section className="border-y border-white/5 py-6 relative overflow-hidden marquee-gradient">
-        <Marquee gradient={false} speed={30}>
-          {["MASTERING", "MIXING", "TRACKING", "PRODUCTION", "MUSIC VIDEO", "SOUND DESIGN", "PODCAST", "VOICEOVER"].map((w, i) => (
-            <span key={i} className="font-display font-black text-4xl tracking-tighter mx-8 text-white/30 hover:text-[#E11D48] transition-colors">
+      {/* Marquee — Music labels we've worked with */}
+      <section className="border-y border-white/5 py-8 relative overflow-hidden marquee-gradient">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-12 mb-4">
+          <div className="text-[10px] font-bold tracking-[0.3em] uppercase text-[#E11D48]">Music labels we've worked with</div>
+        </div>
+        <Marquee gradient={false} speed={40} pauseOnHover={true}>
+          {[
+            "T-Series", "Saregama", "Tips Music", "VYRL", "Wave Music",
+            "Worldwide Records", "Speed Records", "Zee Music Company",
+            "Times Music", "Shemaroo Music", "Ultra Music", "Ishtar Music",
+            "Global Music Junction", "UBT Music", "Team Films",
+            "Aradhya Music Zone", "SFC Music", "Aadishakti Films",
+            "SRK Music", "Yashi Films", "IVY Music", "DRJ Records",
+          ].map((w, i) => (
+            <span key={i} className="font-display font-black text-3xl sm:text-4xl tracking-tight mx-8 text-white/30 hover:text-[#E11D48] transition-colors whitespace-nowrap">
               {w} <span className="text-[#E11D48]">*</span>
             </span>
           ))}
