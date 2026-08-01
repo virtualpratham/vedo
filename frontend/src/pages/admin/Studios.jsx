@@ -13,6 +13,9 @@ const SERVICE_CATALOG = [
   { id: "full-production", label: "Full Production" },
   { id: "lyrics", label: "Lyrics" },
   { id: "composition", label: "Composition" },
+  { id: "film-production", label: "Film Production" },
+  { id: "music-video", label: "Music Videos" },
+  { id: "podcast", label: "Podcast" },
 ];
 
 export default function AdminStudios() {

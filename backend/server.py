@@ -127,7 +127,7 @@ class UserOut(BaseModel):
 class ProjectCreate(BaseModel):
     title: str
     genre: str
-    service: str  # recording, mixing, mastering, full-production, lyrics, composition
+    service: str  # recording, mixing, mastering, full-production, lyrics, composition, film-production, music-video, podcast
     studio_id: str
     session_date: Optional[str] = None
     notes: Optional[str] = None
@@ -268,7 +268,7 @@ DEFAULT_STUDIOS = [
 
 # Service catalogue — the owner controls per-studio pricing. These are the fallback rates used
 # when a studio has no override set for a given service.
-SERVICE_IDS = ["recording", "mixing", "mastering", "full-production", "lyrics", "composition"]
+SERVICE_IDS = ["recording", "mixing", "mastering", "full-production", "lyrics", "composition", "film-production", "music-video", "podcast"]
 DEFAULT_SERVICE_RATES = {
     "recording": 15000,
     "mixing": 20000,
@@ -276,6 +276,9 @@ DEFAULT_SERVICE_RATES = {
     "full-production": 60000,
     "lyrics": 5000,
     "composition": 12000,
+    "film-production": 75000,
+    "music-video": 45000,
+    "podcast": 8000,
 }
 
 def with_default_rates(studio: dict) -> dict:

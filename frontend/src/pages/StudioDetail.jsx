@@ -72,6 +72,9 @@ export default function StudioDetail() {
                   { id: "full-production", name: "Full Production", desc: "End-to-end from beats to master" },
                   { id: "lyrics", name: "Lyrics", desc: "Original songwriting in your voice" },
                   { id: "composition", name: "Composition", desc: "Melody, chords & full arrangement" },
+                  { id: "film-production", name: "Film Production", desc: "Script, shoot & final cut" },
+                  { id: "music-video", name: "Music Videos", desc: "Concept, shoot & edit" },
+                  { id: "podcast", name: "Podcast", desc: "Recording, editing & delivery" },
                 ].map((s) => {
                   const rate = studio.service_rates?.[s.id];
                   return (

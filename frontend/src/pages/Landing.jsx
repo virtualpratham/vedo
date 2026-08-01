@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Marquee from "react-fast-marquee";
-import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys, InstagramLogo, YoutubeLogo, SpotifyLogo, LinkSimple } from "@phosphor-icons/react";
+import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys, InstagramLogo, YoutubeLogo, SpotifyLogo, LinkSimple, FilmSlate, VideoCamera, Microphone } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -43,6 +43,9 @@ export default function Landing() {
     { icon: MusicNotes, name: "Production", desc: "End-to-end production, beats, arrangement." },
     { icon: PenNib, name: "Lyrics", desc: "Original lyrics crafted around your melody and story." },
     { icon: PianoKeys, name: "Composition", desc: "Custom melodies, chord progressions and full song composition." },
+    { icon: FilmSlate, name: "Film Production", desc: "Short films, ads, promo reels — script to final cut." },
+    { icon: VideoCamera, name: "Music Videos", desc: "Concept, shoot & edit for your next single or album." },
+    { icon: Microphone, name: "Podcast", desc: "Studio-quality podcast recording, editing & delivery." },
   ];
 
   return (

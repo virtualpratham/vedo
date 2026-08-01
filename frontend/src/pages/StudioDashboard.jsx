@@ -148,6 +148,9 @@ function WalkinButton({ studioId }) {
                   <option value="full-production">Full Production</option>
                   <option value="lyrics">Lyrics</option>
                   <option value="composition">Composition</option>
+                  <option value="film-production">Film Production</option>
+                  <option value="music-video">Music Videos</option>
+                  <option value="podcast">Podcast</option>
                 </select></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
