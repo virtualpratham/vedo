@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Marquee from "react-fast-marquee";
-import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys } from "@phosphor-icons/react";
+import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys, InstagramLogo } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -267,7 +267,21 @@ export default function Landing() {
       <footer className="border-t border-white/5 py-10">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-600">
           <div className="font-display tracking-tight">© {new Date().getFullYear()} Vedo Industries Pvt Ltd · All rights reserved</div>
-          <div className="flex items-center gap-2"><Headphones weight="bold" size={14} /> Crafted for artists</div>
+          <div className="flex items-center gap-5">
+            <a
+              data-testid="footer-instagram"
+              href="https://www.instagram.com/vedoindustries?utm_source=qr"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="flex items-center gap-2 text-zinc-500 hover:text-[#E11D48] transition-colors group"
+            >
+              <span className="w-8 h-8 rounded-full border border-white/10 group-hover:border-[#E11D48] flex items-center justify-center">
+                <InstagramLogo weight="bold" size={14} />
+              </span>
+              <span className="font-mono-jb">@vedoindustries</span>
+            </a>
+            <div className="flex items-center gap-2"><Headphones weight="bold" size={14} /> Crafted for artists</div>
+          </div>
         </div>
       </footer>
     </div>
