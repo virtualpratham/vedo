@@ -276,7 +276,12 @@ export default function Landing() {
 
       <footer className="border-t border-white/5 py-10">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-600">
-          <div className="font-display tracking-tight">© {new Date().getFullYear()} Vedo Industries Pvt Ltd · All rights reserved</div>
+          <div className="flex flex-col gap-1 items-center md:items-start">
+            <div className="font-display tracking-tight">© {new Date().getFullYear()} Vedo Industries Pvt Ltd · All rights reserved</div>
+            <div data-testid="credit-line" className="text-[11px] tracking-wide text-zinc-500">
+              Designed & developed by <span className="text-white font-semibold">Pratham Sharma</span>
+            </div>
+          </div>
           <div className="flex items-center gap-5">
             <a
               data-testid="footer-instagram"
