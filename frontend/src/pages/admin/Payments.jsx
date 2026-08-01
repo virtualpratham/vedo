@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useNavigate } from "react-router-dom";
 import { CurrencyInr } from "@phosphor-icons/react";
+import PendingPaymentsPanel from "../../components/PendingPaymentsPanel";
 
 export default function AdminPayments() {
   const navigate = useNavigate();
@@ -24,6 +25,10 @@ export default function AdminPayments() {
       <div className="grid grid-cols-2 gap-px bg-white/10 mb-8 border border-white/10 rounded-lg overflow-hidden">
         <Stat label="Received" value={`₹${(totals.paid / 100).toLocaleString()}`} highlight />
         <Stat label="Pending / Created" value={`₹${(totals.pending / 100).toLocaleString()}`} />
+      </div>
+
+      <div className="mb-8">
+        <PendingPaymentsPanel />
       </div>
 
       <div className="border border-white/10 rounded-lg overflow-hidden">

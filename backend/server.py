@@ -657,6 +657,15 @@ async def confirm_payment(order_id: str, user=Depends(require_role("owner", "sta
     ))
     return {"ok": True, "status": new_status}
 
+@api_router.get("/projects/{project_id}/payments")
+async def list_project_payments(project_id: str, user=Depends(get_current_user)):
+    p = await db.projects.find_one({"project_id": project_id})
+    if not p:
+        raise HTTPException(404, "Project not found")
+    ensure_access(user, p)
+    items = await db.payments.find({"project_id": project_id}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return items
+
 @api_router.delete("/payments/{order_id}")
 async def reject_payment(order_id: str, user=Depends(require_role("owner", "staff"))):
     pay = await db.payments.find_one({"order_id": order_id})

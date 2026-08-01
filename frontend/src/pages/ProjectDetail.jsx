@@ -5,7 +5,7 @@ import { api, API } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import DashboardShell from "./DashboardShell";
 import { STATUS_LABEL, STATUS_COLOR, STATUS_ORDER } from "../lib/status";
-import { ArrowLeft, UploadSimple, PaperPlaneTilt, CheckCircle, Waveform, LockKey, DownloadSimple } from "@phosphor-icons/react";
+import { ArrowLeft, UploadSimple, PaperPlaneTilt, CheckCircle, Waveform, LockKey, DownloadSimple, Copy, ClockCountdown, XCircle } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import WaveformPlayer from "../components/WaveformPlayer";
 
@@ -213,37 +213,18 @@ function AudioPreview({ projectId, filename, artistBlocked }) {
 }
 
 function PaymentCard({ project, user, halfPaid, fullyPaid, onPaid, onDownloadInvoice }) {
-  const [loading, setLoading] = useState(false);
+  const { data: cfg } = useQuery({ queryKey: ["upi-cfg"], queryFn: async () => (await api.get("/payments/config")).data });
+  const { data: pays = [] } = useQuery({
+    queryKey: ["proj-pays", project.project_id],
+    queryFn: async () => (await api.get(`/projects/${project.project_id}/payments`)).data,
+    refetchInterval: 8000,
+  });
 
-  const pay = async (phase) => {
-    setLoading(true);
-    try {
-      const { data } = await api.post(`/payments/${project.project_id}/order?phase=${phase}`);
-      const opts = {
-        key: data.key_id, amount: data.amount, currency: "INR", order_id: data.order_id,
-        name: "Vedo Records", description: `${project.title} — ${phase === "initial" ? "50% initial" : "50% final"}`,
-        prefill: { name: user.name, email: user.email },
-        theme: { color: "#E11D48" },
-        handler: async (res) => {
-          try {
-            await api.post("/payments/verify", res);
-            toast.success("Payment successful!"); onPaid();
-          } catch { toast.error("Verification failed"); }
-        },
-      };
-      // Load Razorpay checkout script on demand
-      if (!window.Razorpay) {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = resolve; s.onerror = reject; document.body.appendChild(s);
-        });
-      }
-      new window.Razorpay(opts).open();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || "Payment init failed");
-    } finally { setLoading(false); }
-  };
+  const pendingInitial = pays.find((x) => x.phase === "initial" && x.status === "pending_confirmation");
+  const pendingFinal = pays.find((x) => (x.phase === "final" || x.phase === "full") && x.status === "pending_confirmation");
 
   if (user.role !== "artist") return null;
+
   if (fullyPaid) return (
     <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-6">
       <div className="flex items-center gap-3 mb-4">
@@ -266,23 +247,141 @@ function PaymentCard({ project, user, halfPaid, fullyPaid, onPaid, onDownloadInv
 
   return (
     <div className="border border-white/10 rounded-lg p-6 bg-[#0F0F14]">
-      <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Payment</div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className={`p-4 rounded-md border ${halfPaid ? "border-emerald-500/30 bg-emerald-500/5" : "border-white/10"}`}>
-          <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">Initial 50%</div>
-          <div className="font-display font-black text-xl font-mono-jb">₹{((project.quoted_amount_paise || 0) / 200).toLocaleString()}</div>
-          {halfPaid ? (<div className="text-xs text-emerald-400 mt-2">Paid ✓</div>) : (
-            <button data-testid="pay-initial-btn" onClick={() => pay("initial")} disabled={loading} className="mt-3 w-full bg-[#E11D48] hover:bg-[#F43F5E] py-2 rounded text-sm font-semibold">Pay now</button>
-          )}
-        </div>
-        <div className={`p-4 rounded-md border ${halfPaid ? "border-white/10" : "border-white/5 opacity-50"}`}>
-          <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">Final 50%</div>
-          <div className="font-display font-black text-xl font-mono-jb">₹{(((project.quoted_amount_paise || 0) - (project.paid_paise || 0)) / 100).toLocaleString()}</div>
-          <button data-testid="pay-final-btn" disabled={!halfPaid || !project.deliverable_path || loading} onClick={() => pay("final")} className="mt-3 w-full bg-white/5 hover:bg-white/10 border border-white/10 py-2 rounded text-sm font-semibold disabled:opacity-50">
-            {!halfPaid ? "Pay initial first" : !project.deliverable_path ? "Await delivery" : "Pay & download"}
-          </button>
-        </div>
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Payment · Manual UPI</div>
+        {cfg?.upi_id && (
+          <UpiIdChip upi={cfg.upi_id} />
+        )}
       </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <PayPhaseCard
+          label="Initial 50%"
+          amount={(project.quoted_amount_paise || 0) / 200}
+          done={halfPaid}
+          pending={pendingInitial}
+          disabled={false}
+          projectId={project.project_id}
+          phase="initial"
+          onPaid={onPaid}
+          testIdPrefix="pay-initial"
+        />
+        <PayPhaseCard
+          label="Final 50%"
+          amount={((project.quoted_amount_paise || 0) - (project.paid_paise || 0)) / 100}
+          done={fullyPaid}
+          pending={pendingFinal}
+          disabled={!halfPaid || !project.deliverable_path}
+          disabledLabel={!halfPaid ? "Pay initial first" : !project.deliverable_path ? "Await delivery" : ""}
+          projectId={project.project_id}
+          phase="final"
+          onPaid={onPaid}
+          testIdPrefix="pay-final"
+        />
+      </div>
+
+      <p className="text-[11px] text-zinc-500 mt-4 leading-relaxed">
+        Pay via any UPI app to <span className="font-mono-jb text-zinc-300">{cfg?.upi_id || "…"}</span>, then enter the 12-digit UTR / reference number here so we can confirm. You'll be able to download the master once fully paid.
+      </p>
+    </div>
+  );
+}
+
+function UpiIdChip({ upi }) {
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(upi); toast.success("UPI ID copied"); }
+    catch { toast.error("Copy failed"); }
+  };
+  return (
+    <button data-testid="copy-upi-btn" onClick={copy} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-2.5 py-1 rounded flex items-center gap-1.5 font-mono-jb text-zinc-300">
+      <Copy size={12} /> {upi}
+    </button>
+  );
+}
+
+function PayPhaseCard({ label, amount, done, pending, disabled, disabledLabel, projectId, phase, onPaid, testIdPrefix }) {
+  const [utr, setUtr] = useState("");
+  const [note, setNote] = useState("");
+  const [open, setOpen] = useState(false);
+  const qc = useQueryClient();
+
+  const submit = useMutation({
+    mutationFn: async () => api.post(`/payments/${projectId}/submit`, { phase, utr: utr.trim(), note: note.trim() || undefined }),
+    onSuccess: () => {
+      toast.success("Payment submitted. Awaiting confirmation.");
+      setUtr(""); setNote(""); setOpen(false);
+      qc.invalidateQueries({ queryKey: ["proj-pays", projectId] });
+      onPaid?.();
+    },
+    onError: (e) => toast.error(e.response?.data?.detail || "Could not submit payment"),
+  });
+
+  if (done) {
+    return (
+      <div className="p-4 rounded-md border border-emerald-500/30 bg-emerald-500/5">
+        <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">{label}</div>
+        <div className="font-display font-black text-xl font-mono-jb">₹{amount.toLocaleString()}</div>
+        <div className="text-xs text-emerald-400 mt-2 flex items-center gap-1"><CheckCircle size={12} weight="fill" /> Paid</div>
+      </div>
+    );
+  }
+
+  if (pending) {
+    return (
+      <div className="p-4 rounded-md border border-amber-500/30 bg-amber-500/5" data-testid={`${testIdPrefix}-pending`}>
+        <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">{label}</div>
+        <div className="font-display font-black text-xl font-mono-jb">₹{amount.toLocaleString()}</div>
+        <div className="text-xs text-amber-400 mt-2 flex items-center gap-1.5">
+          <ClockCountdown size={12} weight="fill" /> Awaiting confirmation
+        </div>
+        <div className="text-[10px] text-zinc-500 mt-1 font-mono-jb truncate">UTR: {pending.utr}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`p-4 rounded-md border ${disabled ? "border-white/5 opacity-50" : "border-white/10"}`}>
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">{label}</div>
+      <div className="font-display font-black text-xl font-mono-jb">₹{amount.toLocaleString()}</div>
+      {!open ? (
+        <button
+          data-testid={`${testIdPrefix}-btn`}
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+          className="mt-3 w-full bg-[#E11D48] hover:bg-[#F43F5E] py-2 rounded text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {disabled ? (disabledLabel || "Locked") : "I've paid – enter UTR"}
+        </button>
+      ) : (
+        <div className="mt-3 space-y-2">
+          <input
+            data-testid={`${testIdPrefix}-utr`}
+            value={utr}
+            onChange={(e) => setUtr(e.target.value)}
+            placeholder="UTR / UPI Ref #"
+            maxLength={30}
+            className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2 text-sm font-mono-jb focus:border-[#E11D48] focus:outline-none"
+          />
+          <input
+            data-testid={`${testIdPrefix}-note`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Note (optional)"
+            className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2 text-sm focus:border-[#E11D48] focus:outline-none"
+          />
+          <div className="flex gap-2">
+            <button
+              data-testid={`${testIdPrefix}-submit`}
+              disabled={!utr.trim() || submit.isPending}
+              onClick={() => submit.mutate()}
+              className="flex-1 bg-[#E11D48] hover:bg-[#F43F5E] py-2 rounded text-sm font-semibold disabled:opacity-50"
+            >
+              {submit.isPending ? "Submitting…" : "Submit"}
+            </button>
+            <button onClick={() => { setOpen(false); setUtr(""); setNote(""); }} className="text-xs text-zinc-500 hover:text-white px-3">Cancel</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

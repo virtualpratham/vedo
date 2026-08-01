@@ -137,7 +137,7 @@ export default function Landing() {
           <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6">
             {[
               { n: "01", t: "Apply", d: "Pick a studio, tell us about the project, and get an instant quote." },
-              { n: "02", t: "Pay 50%", d: "Lock your slot with a 50% deposit. Card, UPI, netbanking — all via Razorpay." },
+              { n: "02", t: "Pay 50%", d: "Lock your slot with a 50% UPI deposit. Send to viveksharmaofficial6@oksbi and drop the UTR — we confirm within minutes." },
               { n: "03", t: "We create", d: "An engineer at your studio starts working. Chat directly through the dashboard." },
               { n: "04", t: "Preview", d: "Listen to your track in-app. No downloads until you're happy and paid up." },
               { n: "05", t: "Delivered", d: "Pay the final 50% and download your WAV master. Yours to release." },

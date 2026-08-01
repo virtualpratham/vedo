@@ -7,6 +7,7 @@ import { STATUS_LABEL, STATUS_COLOR } from "../lib/status";
 import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank, UserPlus, X, MusicNotes } from "@phosphor-icons/react";
 import SlotManager from "../components/SlotManager";
 import ThemeToggle from "../components/ThemeToggle";
+import PendingPaymentsPanel from "../components/PendingPaymentsPanel";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -78,6 +79,10 @@ export default function StudioDashboard() {
               </div>
               <WalkinButton studioId={myStudio.studio_id} />
             </header>
+
+            <div className="mb-8">
+              <PendingPaymentsPanel />
+            </div>
 
             <ProjectSection title="Active" projects={active} navigate={navigate} />
             {done.length > 0 && <div className="mt-10"><ProjectSection title="Delivered" projects={done} navigate={navigate} /></div>}
