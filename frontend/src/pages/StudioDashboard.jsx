@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api, logout } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { STATUS_LABEL, STATUS_COLOR } from "../lib/status";
-import { VinylRecord, SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank, UserPlus, X, MusicNotes } from "@phosphor-icons/react";
+import { SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank, UserPlus, X, MusicNotes } from "@phosphor-icons/react";
 import SlotManager from "../components/SlotManager";
 import ThemeToggle from "../components/ThemeToggle";
 import PendingPaymentsPanel from "../components/PendingPaymentsPanel";
+import BrandLogo from "../components/BrandLogo";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -28,10 +29,7 @@ export default function StudioDashboard() {
     <div className="min-h-screen bg-[#05050A] text-white flex">
       <aside className="hidden lg:flex flex-col w-64 border-r border-white/10 bg-[#0A0A10] p-6">
         <Link to="/" className="flex items-center gap-2 mb-2">
-          <div className="w-8 h-8 rounded bg-[#E11D48] flex items-center justify-center">
-            <VinylRecord weight="fill" size={20} className="text-black" />
-          </div>
-          <span className="font-display font-black tracking-tight">VEDO<span className="text-[#E11D48]">.</span></span>
+          <BrandLogo size="sm" />
         </Link>
         <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#E11D48] mb-8">Studio console</div>
         <nav className="flex flex-col gap-1 text-sm">

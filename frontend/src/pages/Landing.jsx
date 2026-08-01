@@ -1,12 +1,13 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Marquee from "react-fast-marquee";
-import { MicrophoneStage, WaveSquare, VinylRecord, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys } from "@phosphor-icons/react";
+import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { toast } from "sonner";
 import ThemeToggle from "../components/ThemeToggle";
+import BrandLogo from "../components/BrandLogo";
 
 // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 function loginWithGoogle() {
@@ -41,10 +42,7 @@ export default function Landing() {
       <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-black/40 border-b border-white/5">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12 h-16 flex items-center justify-between">
           <Link to="/" data-testid="brand-link" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded bg-[#E11D48] flex items-center justify-center group-hover:rotate-12 transition-transform">
-              <VinylRecord weight="fill" size={20} className="text-black" />
-            </div>
-            <span className="font-display font-black tracking-tight text-lg">VEDO<span className="text-[#E11D48]">.</span>RECORDS</span>
+            <BrandLogo size="md" className="group-hover:opacity-90 transition-opacity" />
           </Link>
           <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400 font-display">
             <a data-testid="nav-services" href="#services" className="hover:text-white transition-colors">Services</a>
@@ -79,7 +77,7 @@ export default function Landing() {
               Where sound<br /><span className="text-[#E11D48] italic">becomes</span> story.
             </h1>
             <p className="mt-8 max-w-xl text-lg text-zinc-300 leading-relaxed">
-              Record, mix, and master with Vedo Records. Apply online, get a producer assigned, and preview your track before you approve delivery — all in one place.
+              Record, mix, and master with Vedo Industries. Apply online, get a producer assigned, and preview your track before you approve delivery — all in one place.
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-4">
               <button data-testid="hero-apply-btn" onClick={() => user ? navigate("/apply") : loginWithGoogle()} className="group bg-[#E11D48] hover:bg-[#F43F5E] px-8 py-4 rounded-md font-semibold flex items-center gap-3 transition-all active:scale-95">
@@ -268,7 +266,7 @@ export default function Landing() {
 
       <footer className="border-t border-white/5 py-10">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-600">
-          <div className="font-display tracking-tight">© {new Date().getFullYear()} Vedo Records · All rights reserved</div>
+          <div className="font-display tracking-tight">© {new Date().getFullYear()} Vedo Industries Pvt Ltd · All rights reserved</div>
           <div className="flex items-center gap-2"><Headphones weight="bold" size={14} /> Crafted for artists</div>
         </div>
       </footer>

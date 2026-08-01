@@ -1,4 +1,4 @@
-"""Emergent-managed Resend email integration for Vedo Records.
+"""Emergent-managed Resend email integration for Vedo Industries Pvt Ltd.
 Provides 4 fire-and-forget transactional emails: staff invite, application received,
 deliverable ready, payment received."""
 import os
@@ -14,7 +14,7 @@ logger = logging.getLogger("vedo.emails")
 
 EMAIL_BASE_URL = "https://integrations.emergentagent.com"
 EMAIL_KEY = os.environ.get("EMERGENT_EMAIL_KEY")
-EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Vedo Records")
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Vedo Industries")
 OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "")
 logger.info(f"[emails] initialized · key_set={bool(EMAIL_KEY)} · from='{EMAIL_FROM_NAME}' · owner='{OWNER_EMAIL}'")
 
@@ -28,7 +28,7 @@ def _shell(title: str, preheader: str, body_html: str, cta_url: str = "", cta_la
   <tr><td align="center">
     <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background:#0F0F14;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden">
       <tr><td style="padding:24px 32px;border-bottom:1px solid rgba(255,255,255,0.08)">
-        <div style="font-family:Arial,sans-serif;font-weight:900;letter-spacing:-0.02em;color:#fff;font-size:22px">VEDO<span style="color:#E11D48">.</span>RECORDS</div>
+        <div style="font-family:Arial,sans-serif;font-weight:900;letter-spacing:0.06em;color:#fff;font-size:20px;text-transform:uppercase">Vedo <span style="color:#E11D48">Industries</span> <sub style="font-size:10px;letter-spacing:0.2em">Pvt Ltd</sub></div>
       </td></tr>
       <tr><td style="padding:36px 32px">
         <h1 style="margin:0 0 20px 0;color:#fff;font-size:28px;line-height:1.2;font-family:Arial,sans-serif">{title}</h1>
@@ -36,7 +36,7 @@ def _shell(title: str, preheader: str, body_html: str, cta_url: str = "", cta_la
         {'<div style="margin:32px 0 8px 0">' + cta + '</div>' if cta else ''}
       </td></tr>
       <tr><td style="padding:20px 32px;border-top:1px solid rgba(255,255,255,0.08);color:#71717A;font-size:12px">
-        © Vedo Records · You're receiving this because you interacted with our studio.
+        © Vedo Industries Pvt Ltd · You're receiving this because you interacted with our studio.
       </td></tr>
     </table>
   </td></tr>
@@ -79,7 +79,7 @@ def staff_invite(email: str, name: str, studio_name: str, sign_in_url: str):
         f"You're invited to {studio_name}",
         f"{name}, sign in with Google to access your studio",
         f"<p>Hi <b>{name}</b>,</p>"
-        f"<p>You've been added as an engineer at <b>{studio_name}</b> on Vedo Records. "
+        f"<p>You've been added as an engineer at <b>{studio_name}</b> on Vedo Industries. "
         f"Sign in with Google using <b>{email}</b> and you'll land straight in your studio's console — "
         f"projects, uploads, and slot management, all in one place.</p>"
         f"<p>Any questions? Just reply to this email.</p>",
@@ -92,7 +92,7 @@ def application_received(artist_email: str, artist_name: str, project_title: str
     html = _shell(
         f"We got your application, {artist_name.split(' ')[0]}",
         f"{project_title} — {service} at {studio_name}",
-        f"<p>Thanks for applying with Vedo Records. Here's what we received:</p>"
+        f"<p>Thanks for applying with Vedo Industries. Here's what we received:</p>"
         f"<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;margin:16px 0'>"
         f"<tr><td style='padding:6px 20px 6px 0;color:#71717A;font-size:12px;text-transform:uppercase;letter-spacing:0.15em'>Project</td><td style='color:#fff;font-weight:600'>{project_title}</td></tr>"
         f"<tr><td style='padding:6px 20px 6px 0;color:#71717A;font-size:12px;text-transform:uppercase;letter-spacing:0.15em'>Service</td><td style='color:#fff'>{service}</td></tr>"

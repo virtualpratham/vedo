@@ -28,7 +28,7 @@ def render_invoice(project: dict, payment: dict) -> bytes:
     # Header
     header_tbl = Table(
         [[
-            Paragraph("<b>VEDO<font color='#E11D48'>.</font>RECORDS</b>", ParagraphStyle("brand", fontSize=18, fontName="Helvetica-Bold", textColor=DARK)),
+            Paragraph("<b>VEDO <font color='#E11D48'>INDUSTRIES</font></b> <font size='7' color='#71717A'>PVT LTD</font>", ParagraphStyle("brand", fontSize=16, fontName="Helvetica-Bold", textColor=DARK)),
             Paragraph(f"<font color='#71717A' size='9'>Invoice</font><br/><font size='20'><b>#{payment['order_id'][-8:].upper()}</b></font>", ParagraphStyle("inv", alignment=TA_RIGHT)),
         ]],
         colWidths=[95 * mm, 75 * mm],
@@ -93,7 +93,7 @@ def render_invoice(project: dict, payment: dict) -> bytes:
     story += [total_tbl, Spacer(1, 20 * mm)]
 
     story += [
-        Paragraph("Payment received via UPI. This receipt confirms your booking with Vedo Records.", small),
+        Paragraph("Payment received via UPI. This receipt confirms your booking with Vedo Industries Pvt Ltd.", small),
         Spacer(1, 2 * mm),
         Paragraph(f"Order ID: <b>{payment.get('order_id','-')}</b>  ·  Payment ID: <b>{payment.get('payment_id','-')}</b>", small),
     ]

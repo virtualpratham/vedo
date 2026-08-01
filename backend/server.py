@@ -22,7 +22,7 @@ EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY")
 STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
 
 UPI_ID = os.environ.get("UPI_ID", "")
-UPI_NAME = os.environ.get("UPI_NAME", "Vedo Records")
+UPI_NAME = os.environ.get("UPI_NAME", "Vedo Industries")
 
 from invoice_pdf import render_invoice
 import emails
@@ -402,7 +402,7 @@ async def create_staff(body: StaffCreate, owner=Depends(require_role("owner"))):
         "invited": True, "created_at": datetime.now(timezone.utc).isoformat(),
     })
     # Send invite email (fire-and-forget)
-    studio_name = studio["name"] if body.studio_id else "Vedo Records"
+    studio_name = studio["name"] if body.studio_id else "Vedo Industries"
     sign_in_url = f"https://vedo-studio-manager.preview.emergentagent.com/"
     emails.fire(emails.staff_invite(email, body.name, studio_name, sign_in_url))
     return {"ok": True, "user_id": user_id, "existing": False}
@@ -998,7 +998,7 @@ async def owner_stats(user=Depends(require_role("owner"))):
 # ----------------- Root & startup -----------------
 @api_router.get("/")
 async def root():
-    return {"message": "Vedo Records API", "app": APP_NAME}
+    return {"message": "Vedo Industries API", "app": APP_NAME}
 
 app.include_router(api_router)
 

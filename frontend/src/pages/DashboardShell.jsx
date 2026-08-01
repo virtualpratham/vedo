@@ -2,8 +2,9 @@ import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { logout } from "../lib/api";
-import { SignOut, VinylRecord, House, Plus } from "@phosphor-icons/react";
+import { SignOut, House, Plus } from "@phosphor-icons/react";
 import ThemeToggle from "../components/ThemeToggle";
+import BrandLogo from "../components/BrandLogo";
 
 export default function DashboardShell({ children, active = "home" }) {
   const { user, setUser } = useAuth();
@@ -19,10 +20,7 @@ export default function DashboardShell({ children, active = "home" }) {
     <div className="min-h-screen bg-[#05050A] text-white flex">
       <aside className="hidden lg:flex flex-col w-64 border-r border-white/10 bg-[#0A0A10] p-6">
         <Link to="/" className="flex items-center gap-2 mb-10">
-          <div className="w-8 h-8 rounded bg-[#E11D48] flex items-center justify-center">
-            <VinylRecord weight="fill" size={20} className="text-black" />
-          </div>
-          <span className="font-display font-black tracking-tight">VEDO<span className="text-[#E11D48]">.</span></span>
+          <BrandLogo size="sm" />
         </Link>
         <nav className="flex flex-col gap-1 text-sm">
           <Link to="/dashboard" data-testid="side-home" className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${active === "home" ? "bg-white/10 text-white" : "text-zinc-400 hover:text-white hover:bg-white/5"}`}>
@@ -54,7 +52,7 @@ export default function DashboardShell({ children, active = "home" }) {
       </aside>
       <main className="flex-1 min-w-0">
         <div className="lg:hidden border-b border-white/10 px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="font-display font-black">VEDO<span className="text-[#E11D48]">.</span></Link>
+          <Link to="/"><BrandLogo size="sm" /></Link>
           <button onClick={onLogout} className="text-xs text-zinc-400">Sign out</button>
         </div>
         {children}

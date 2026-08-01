@@ -2,9 +2,10 @@ import React from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import { ArrowLeft, MapPin, MicrophoneStage, ArrowRight, VinylRecord } from "@phosphor-icons/react";
+import { ArrowLeft, MapPin, MicrophoneStage, ArrowRight } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
 import SlotManager from "../components/SlotManager";
+import BrandLogo from "../components/BrandLogo";
 
 function loginWithGoogle() {
   const redirectUrl = window.location.origin + "/dashboard";
@@ -25,10 +26,7 @@ export default function StudioDetail() {
       <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-black/40 border-b border-white/5">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12 h-16 flex items-center justify-between">
           <Link to="/" data-testid="brand-link" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded bg-[#E11D48] flex items-center justify-center">
-              <VinylRecord weight="fill" size={20} className="text-black" />
-            </div>
-            <span className="font-display font-black tracking-tight text-lg">VEDO<span className="text-[#E11D48]">.</span>RECORDS</span>
+            <BrandLogo size="md" />
           </Link>
           <button data-testid="studio-apply-btn" onClick={() => user ? navigate("/apply") : loginWithGoogle()} className="text-sm bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2 rounded-md font-semibold transition-colors flex items-center gap-2">
             Book this studio <ArrowRight weight="bold" size={14} />

@@ -2,8 +2,9 @@ import React from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import { logout } from "../../lib/api";
-import { ChartLineUp, Waveform, Users, MicrophoneStage, Buildings, CurrencyInr, SignOut, VinylRecord, House, MusicNotes, EnvelopeSimple } from "@phosphor-icons/react";
+import { ChartLineUp, Waveform, Users, MicrophoneStage, Buildings, CurrencyInr, SignOut, House, MusicNotes, EnvelopeSimple } from "@phosphor-icons/react";
 import ThemeToggle from "../../components/ThemeToggle";
+import BrandLogo from "../../components/BrandLogo";
 
 const NAV = [
   { to: "/admin", icon: ChartLineUp, label: "Overview", end: true },
@@ -25,10 +26,7 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-[#05050A] text-white flex">
       <aside className="hidden lg:flex flex-col w-64 border-r border-white/10 bg-[#0A0A10] p-6">
         <Link to="/" className="flex items-center gap-2 mb-2">
-          <div className="w-8 h-8 rounded bg-[#E11D48] flex items-center justify-center">
-            <VinylRecord weight="fill" size={20} className="text-black" />
-          </div>
-          <span className="font-display font-black tracking-tight">VEDO<span className="text-[#E11D48]">.</span></span>
+          <BrandLogo size="sm" />
         </Link>
         <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#E11D48] mb-8">Admin console</div>
 
@@ -74,7 +72,7 @@ export default function AdminLayout() {
 
       <main className="flex-1 min-w-0">
         <div className="lg:hidden border-b border-white/10 px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="font-display font-black">VEDO<span className="text-[#E11D48]">.</span> Admin</Link>
+          <Link to="/" className="flex items-center gap-2"><BrandLogo size="sm" /><span className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#E11D48]">Admin</span></Link>
           <button onClick={onLogout} className="text-xs text-zinc-400">Sign out</button>
         </div>
         <div className="lg:hidden border-b border-white/10 overflow-x-auto flex gap-1 px-4 py-2 text-xs">
