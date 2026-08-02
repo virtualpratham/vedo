@@ -293,9 +293,9 @@ export default function Landing() {
       <section id="contact" className="py-32 border-t border-white/5">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
           <div className="grid lg:grid-cols-2 gap-6">
-            <div className="relative overflow-hidden rounded-2xl border border-white/10 p-12 lg:p-16">
+            <div className="hero-dark relative overflow-hidden rounded-2xl border border-white/10 p-12 lg:p-16">
               <img src="https://images.unsplash.com/photo-1526218626217-dc65a29bb444?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxtdXNpYyUyMGFydGlzdCUyMHNpbmdpbmclMjBtaWNyb3Bob25lfGVufDB8fHx8MTc4NTMwMTY5NXww&ixlib=rb-4.1.0&q=85" alt="" className="absolute inset-0 w-full h-full object-cover opacity-25" />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#05050A] via-[#05050A]/70 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#05050A] via-[#05050A]/70 to-transparent hero-scrim" />
               <div className="relative">
                 <h2 className="font-display font-black text-3xl sm:text-5xl tracking-tighter">Ready to <span className="text-[#E11D48] italic">record</span>?</h2>
                 <p className="mt-6 text-zinc-300">Apply in under 2 minutes. Pay 50% to lock your slot — the rest before we deliver the final master.</p>
