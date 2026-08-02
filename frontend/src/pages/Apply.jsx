@@ -50,14 +50,14 @@ export default function Apply() {
     return arr.length ? Math.min(...arr) : null;
   };
 
-  // Full Bundle price is derived: style_rate (Recording + Music for that style) + Mix+Master.
-  // So when the owner changes a style rate, the bundle price for that style automatically updates.
+  // Full Bundle price mirrors the style rate directly — whatever the owner has set
+  // for Pop Songs / Bhakti Song / etc. is exactly what the artist pays for the bundle
+  // on that style. No add-ons, no extra maths.
   const bundlePriceFor = (svc, style) => {
     if (svc !== "bundle-full") return null;
-    const mm = rateFor("mix-master");
     const sr = style ? styleRateFor(style) : null;
-    if (sr != null && mm != null) return sr + mm;
-    // No style yet — use the studio's flat bundle rate as a placeholder
+    if (sr != null) return sr;
+    // No style yet — fall back to the studio's flat bundle rate.
     return rateFor("bundle-full");
   };
 
@@ -217,7 +217,7 @@ export default function Apply() {
                     <div className="font-semibold text-sm">{s.label}</div>
                     {isBundle && (
                       <div className="text-[10px] text-zinc-400 mt-0.5 leading-tight">
-                        {form.style && form.studio_id ? `${form.style} + Mix+Master` : "Recording + Mix+Master + Music"}
+                        {form.style && form.studio_id ? `Same as ${form.style}` : "Recording + Mix+Master + Music"}
                       </div>
                     )}
                     <div className="text-xs text-zinc-500 mt-1">
