@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend visual verification of the 'Ready to record?' CTA card in the #contact section (Landing.jsx) for light-mode readability. The described fix was NOT applied to the source code — the CTA card outer div still lacks the 'hero-dark' class and the inner gradient div still lacks 'hero-scrim'. Bug is fully reproducible in light mode.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Landing.jsx CTA card ('Ready to record?')",
+        "issue": "In LIGHT mode, the words 'Ready to' render as dark/near-black text on the dark red scrim → unreadable. The paragraph 'Apply in under 2 minutes...' also renders as dark/faded text on the dark scrim → unreadable. Confirmed via DOM inspection: the CTA card outer div (Landing.jsx line 296) has class 'relative overflow-hidden rounded-2xl border border-white/10 p-12 lg:p-16' — the 'hero-dark' class is MISSING. The inner gradient div (line 298) is also missing 'hero-scrim'. Only 1 '.hero-dark' element exists on the whole page (the top hero at line 80), so the light-mode overrides in index.css never target the CTA card. Screenshot .screenshots/light_contact.png shows 'Ready to' invisible and the paragraph faded.",
+        "selector": "section#contact > div > div > div:first-child (Landing.jsx line 296)",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Actually apply the described fix in /app/frontend/src/pages/Landing.jsx line 296: change outer div className from 'relative overflow-hidden rounded-2xl border border-white/10 p-12 lg:p-16' to 'hero-dark relative overflow-hidden rounded-2xl border border-white/10 p-12 lg:p-16'.",
+    "On line 298, append 'hero-scrim' to the gradient div className: 'absolute inset-0 bg-gradient-to-r from-[#05050A] via-[#05050A]/70 to-transparent hero-scrim'.",
+    "After applying, re-run frontend test to verify H2 color = rgb(255,255,255) and paragraph color is a light rgba value in light mode, and no regression in dark mode."
+  ],
+  "critical_code_review_comments": [
+    "The review request implies the code was already changed, but the current committed Landing.jsx does not contain 'hero-dark'/'hero-scrim' on the CTA card. Developer agent must actually edit the file before re-requesting verification."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "0%"},
+  "seed_data_creation": "None",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Test flow: open landing → click [data-testid=theme-toggle] → verify document.documentElement has data-theme='light' → scroll to #contact → locate '.hero-dark.rounded-2xl' (should exist AFTER fix) → assert h2 computed color is rgb(255,255,255), first p computed color is a light rgba, [data-testid=cta-apply-btn] has white text on pink bg. Then toggle back and verify no dark-mode regression. Also verify top hero and LeadForm (right card) unchanged. Verified via computed-style checks in Playwright. Baseline observations already: hero h1 stays rgb(255,255,255) in light mode (previous fix intact); theme system uses documentElement.getAttribute('data-theme')='light' (not a 'dark'/'light' class on <html>).",
+  "rca_of_the_issue": "Root cause: Landing.jsx line 296 CTA card is missing the 'hero-dark' class, so the light-mode text-color overrides defined under '.hero-dark' in /app/frontend/src/index.css never apply. Tailwind default 'text-zinc-300' on the paragraph and inherited body color on the h2 both resolve to dark colors in light mode, on top of the still-dark gradient scrim → contrast failure. Fix = add 'hero-dark' to outer div and 'hero-scrim' to gradient div as described in the review request."
+}
