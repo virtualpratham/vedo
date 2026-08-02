@@ -50,12 +50,27 @@ export default function Apply() {
     return arr.length ? Math.min(...arr) : null;
   };
 
+  // Full Bundle price is derived: style_rate (Recording + Music for that style) + Mix+Master.
+  // So when the owner changes a style rate, the bundle price for that style automatically updates.
+  const bundlePriceFor = (svc, style) => {
+    if (svc !== "bundle-full") return null;
+    const mm = rateFor("mix-master");
+    const sr = style ? styleRateFor(style) : null;
+    if (sr != null && mm != null) return sr + mm;
+    // No style yet — use the studio's flat bundle rate as a placeholder
+    return rateFor("bundle-full");
+  };
+
+  // Compute the effective per-service rate on the current studio (may fold-in the style).
+  const effectiveServiceRate = (svc) => {
+    if (svc === "bundle-full") return bundlePriceFor(svc, form.style);
+    if (STYLE_SERVICES.has(svc) && form.style) return styleRateFor(form.style);
+    return rateFor(svc);
+  };
+
   // Keep quoted_amount in sync with selected studio + service + style.
-  // Style rate wins over service rate whenever a style is chosen (Recording, Mix+Master, Music, Full Bundle).
   useEffect(() => {
-    const styleRate = form.style ? styleRateFor(form.style) : null;
-    const svcRate = rateFor(form.service);
-    const nextRate = styleRate != null ? styleRate : svcRate;
+    const nextRate = effectiveServiceRate(form.service);
     if (nextRate != null && nextRate !== form.quoted_amount) {
       setForm((f) => ({ ...f, quoted_amount: nextRate }));
     }
@@ -183,11 +198,17 @@ export default function Apply() {
           <Field label="Service">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {SERVICES.map((s) => {
-                const rate = form.studio_id ? rateFor(s.id) : minRateFor(s.id);
+                // Tile price: for style-services show the style rate, for bundle show the derived total.
+                let rate;
+                if (form.studio_id) {
+                  rate = effectiveServiceRate(s.id);
+                } else {
+                  rate = minRateFor(s.id);
+                }
                 const isBundle = s.id === "bundle-full";
                 return (
                   <button key={s.id} type="button" data-testid={`service-${s.id}`}
-                    onClick={() => setForm({ ...form, service: s.id, quoted_amount: rateFor(s.id) ?? form.quoted_amount, style: STYLE_SERVICES.has(s.id) ? form.style : "" })}
+                    onClick={() => setForm({ ...form, service: s.id, quoted_amount: effectiveServiceRate(s.id) ?? form.quoted_amount, style: STYLE_SERVICES.has(s.id) ? form.style : "" })}
                     className={`p-4 rounded-md border text-left transition-all relative ${form.service === s.id ? "border-[#E11D48] bg-[#E11D48]/10" : isBundle ? "border-[#E11D48]/40 bg-[#E11D48]/5 hover:border-[#E11D48]" : "border-white/10 hover:border-white/30"}`}>
                     {isBundle && (
                       <span className="absolute top-1.5 right-1.5 text-[8px] font-bold tracking-widest px-1.5 py-0.5 rounded bg-[#E11D48] text-white uppercase">Best value</span>
@@ -195,7 +216,9 @@ export default function Apply() {
                     <MusicNotes size={20} className="text-[#E11D48] mb-2" />
                     <div className="font-semibold text-sm">{s.label}</div>
                     {isBundle && (
-                      <div className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Recording + Mix+Master + Music</div>
+                      <div className="text-[10px] text-zinc-400 mt-0.5 leading-tight">
+                        {form.style && form.studio_id ? `${form.style} + Mix+Master` : "Recording + Mix+Master + Music"}
+                      </div>
                     )}
                     <div className="text-xs text-zinc-500 mt-1">
                       {rate != null ? (form.studio_id ? `₹${rate.toLocaleString()}` : `from ₹${rate.toLocaleString()}`) : "—"}
