@@ -31,6 +31,7 @@ export default function Apply() {
     session_date: params.get("date") || "",
     notes: "", reference_url: "", quoted_amount: 0,
     slot_id: params.get("slot_id") || "",
+    artist_phone: "",
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -69,6 +70,7 @@ export default function Apply() {
   const submit = async (e) => {
     e.preventDefault();
     if (!form.title || !form.studio_id) { toast.error("Fill title & studio"); return; }
+    if (!form.artist_phone.trim()) { toast.error("Please add your mobile number"); return; }
     if (!form.quoted_amount) { toast.error("Pick a service & studio to get a price"); return; }
     setSubmitting(true);
     try {
@@ -104,6 +106,17 @@ export default function Apply() {
         <form onSubmit={submit} className="space-y-6">
           <Field label="Project title">
             <input data-testid="input-title" required value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Midnight EP" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
+          </Field>
+          <Field label="Mobile number">
+            <input
+              data-testid="input-phone"
+              type="tel"
+              required
+              value={form.artist_phone}
+              onChange={(e) => update("artist_phone", e.target.value)}
+              placeholder="+91 98xxx xxxxx"
+              className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none font-mono-jb"
+            />
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Genre">

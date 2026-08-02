@@ -80,6 +80,7 @@ export default function AdminProjects() {
             <tr>
               <th className="text-left px-5 py-3">Project</th>
               <th className="text-left px-5 py-3">Artist</th>
+              <th className="text-left px-5 py-3">Applied</th>
               <th className="text-left px-5 py-3">Studio</th>
               <th className="text-left px-5 py-3">Service</th>
               <th className="text-left px-5 py-3">Status</th>
@@ -92,7 +93,14 @@ export default function AdminProjects() {
             {filtered.map((p) => (
               <tr key={p.project_id} onClick={() => navigate(`/project/${p.project_id}`)} data-testid={`proj-row-${p.project_id}`} className="border-t border-white/5 hover:bg-white/5 cursor-pointer">
                 <td className="px-5 py-3 font-semibold">{p.title}</td>
-                <td className="px-5 py-3 text-zinc-400">{p.artist_name}<div className="text-[10px] text-zinc-600">{p.artist_email}</div></td>
+                <td className="px-5 py-3 text-zinc-400">
+                  {p.artist_name}
+                  <div className="text-[10px] text-zinc-600">{p.artist_email}</div>
+                  {p.artist_phone && <div className="text-[10px] text-zinc-500 font-mono-jb">{p.artist_phone}</div>}
+                </td>
+                <td className="px-5 py-3 text-zinc-500 text-xs font-mono-jb whitespace-nowrap">
+                  {p.created_at ? new Date(p.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+                </td>
                 <td className="px-5 py-3">
                   <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded bg-[#E11D48]/10 text-[#F43F5E]">
                     {studioMap[p.studio_id]?.location || p.studio_id}

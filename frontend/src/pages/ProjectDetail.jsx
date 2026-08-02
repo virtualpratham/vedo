@@ -59,7 +59,21 @@ export default function ProjectDetail() {
             <span className="text-xs text-zinc-500 font-mono-jb uppercase">{p.service}</span>
           </div>
           <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">{p.title}</h1>
-          <div className="text-zinc-500 mt-2">{p.artist_name} · {p.genre || "—"} · {p.artist_email}</div>
+          <div className="text-zinc-500 mt-2 flex flex-wrap gap-x-3 gap-y-1 items-center text-sm">
+            <span>{p.artist_name}</span>
+            <span className="text-zinc-700">·</span>
+            <span>{p.genre || "—"}</span>
+            <span className="text-zinc-700">·</span>
+            <a href={`mailto:${p.artist_email}`} className="hover:text-[#E11D48] transition-colors">{p.artist_email}</a>
+            {p.artist_phone && <>
+              <span className="text-zinc-700">·</span>
+              <a href={`tel:${p.artist_phone.replace(/\s+/g, "")}`} data-testid="proj-phone" className="hover:text-[#E11D48] transition-colors font-mono-jb">{p.artist_phone}</a>
+            </>}
+            {p.created_at && <>
+              <span className="text-zinc-700">·</span>
+              <span data-testid="proj-applied-date" className="text-zinc-500">Applied {new Date(p.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
+            </>}
+          </div>
         </header>
 
         {/* Status timeline */}

@@ -134,6 +134,7 @@ class ProjectCreate(BaseModel):
     reference_url: Optional[str] = None
     quoted_amount: int  # in INR (rupees)
     slot_id: Optional[str] = None  # optional: book a specific pre-published slot
+    artist_phone: Optional[str] = ""
 
 class WalkinCreate(BaseModel):
     title: str
@@ -507,6 +508,7 @@ async def create_project(body: ProjectCreate, user=Depends(get_current_user)):
         "artist_user_id": user["user_id"],
         "artist_name": user["name"],
         "artist_email": user["email"],
+        "artist_phone": (body.artist_phone or "").strip(),
         "title": body.title,
         "genre": body.genre,
         "service": body.service,

@@ -201,7 +201,19 @@ function ProjectSection({ title, projects, navigate }) {
                   <span className="text-xs text-zinc-500 font-mono-jb">{p.service}</span>
                 </div>
                 <div className="font-display font-bold text-lg truncate">{p.title}</div>
-                <div className="text-xs text-zinc-500 mt-1">{p.artist_name} · {p.genre || "—"}</div>
+                <div className="text-xs text-zinc-500 mt-1 flex flex-wrap gap-x-2 gap-y-0.5 items-center">
+                  <span>{p.artist_name}</span>
+                  <span className="text-zinc-700">·</span>
+                  <span>{p.genre || "—"}</span>
+                  {p.artist_phone && <>
+                    <span className="text-zinc-700">·</span>
+                    <span className="font-mono-jb text-zinc-400">{p.artist_phone}</span>
+                  </>}
+                  {p.created_at && <>
+                    <span className="text-zinc-700">·</span>
+                    <span className="font-mono-jb text-zinc-500">Applied {new Date(p.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+                  </>}
+                </div>
               </div>
               <ArrowRight size={18} className="text-zinc-600 group-hover:text-[#E11D48] group-hover:translate-x-1 transition-all" />
             </button>
