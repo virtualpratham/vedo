@@ -166,6 +166,18 @@ export default function Apply() {
               </Popover>
             </Field>
           </div>
+          <Field label="Studio">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              {studios.map((st) => (
+                <button key={st.studio_id} type="button" data-testid={`studio-pick-${st.studio_id}`}
+                  onClick={() => update("studio_id", st.studio_id)}
+                  className={`p-4 rounded-md border text-left transition-all ${form.studio_id === st.studio_id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
+                  <div className="font-semibold text-sm">{st.name}</div>
+                  <div className="text-xs text-zinc-500 mt-1">{st.location}</div>
+                </button>
+              ))}
+            </div>
+          </Field>
           {STYLE_SERVICES.has(form.service) && (
             <Field label="Style">
               <select
@@ -228,18 +240,6 @@ export default function Apply() {
               })}
             </div>
             {!form.studio_id && <p className="text-[11px] text-zinc-500 mt-2">Prices are the lowest across our studios. Pick a studio below to see its exact rate.</p>}
-          </Field>
-          <Field label="Studio">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-              {studios.map((st) => (
-                <button key={st.studio_id} type="button" data-testid={`studio-pick-${st.studio_id}`}
-                  onClick={() => update("studio_id", st.studio_id)}
-                  className={`p-4 rounded-md border text-left transition-all ${form.studio_id === st.studio_id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
-                  <div className="font-semibold text-sm">{st.name}</div>
-                  <div className="text-xs text-zinc-500 mt-1">{st.location}</div>
-                </button>
-              ))}
-            </div>
           </Field>
           <Field label="Quoted amount (INR)">
             <input data-testid="input-amount" type="number" min={1000} step={500} value={form.quoted_amount} onChange={(e) => update("quoted_amount", Number(e.target.value))} className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none font-mono-jb" />
