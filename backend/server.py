@@ -148,6 +148,7 @@ class WalkinCreate(BaseModel):
     artist_phone: Optional[str] = ""
     quoted_amount: int
     amount_paid: Optional[int] = 0  # cash already collected at intake
+    style: Optional[str] = ""
 
 class ProjectStatusUpdate(BaseModel):
     status: str
@@ -501,6 +502,7 @@ async def create_walkin_project(body: WalkinCreate, user=Depends(require_role("s
         "title": body.title,
         "genre": body.genre or "",
         "service": body.service,
+        "style": (body.style or "").strip(),
         "studio_id": studio_id,
         "session_date": body.session_date,
         "notes": body.notes,

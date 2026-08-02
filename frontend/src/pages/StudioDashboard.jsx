@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, logout } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { STATUS_LABEL, STATUS_COLOR } from "../lib/status";
+import { STYLE_GROUPS, STYLE_SERVICES } from "../lib/styles";
 import { SignOut, ArrowRight, Waveform, House, MapPin, WarningCircle, CalendarBlank, UserPlus, X, MusicNotes } from "@phosphor-icons/react";
 import SlotManager from "../components/SlotManager";
 import ThemeToggle from "../components/ThemeToggle";
@@ -105,14 +106,34 @@ export default function StudioDashboard() {
 function WalkinButton({ studioId }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ artist_name: "", artist_email: "", artist_phone: "", title: "", genre: "", service: "recording", quoted_amount: 15000, amount_paid: 0, notes: "" });
+  const initial = { artist_name: "", artist_email: "", artist_phone: "", title: "", service: "recording", style: "", quoted_amount: 15000, amount_paid: 0, notes: "" };
+  const [form, setForm] = useState(initial);
+
+  // Fetch studios so we can auto-price using this studio's service_rates + style_rates
+  const { data: studios = [] } = useQuery({ queryKey: ["studios"], queryFn: async () => (await api.get("/studios")).data });
+  const myStudio = studios.find((s) => s.studio_id === studioId);
+  const styleRate = form.style ? (myStudio?.style_rates?.[form.style] ?? null) : null;
+  const svcRate = myStudio?.service_rates?.[form.service] ?? null;
+  // For bundle-full: mirror the style rate directly (same rule as artist Apply form)
+  const effectiveRate = form.service === "bundle-full"
+    ? (styleRate != null ? styleRate : svcRate)
+    : (STYLE_SERVICES.has(form.service) && styleRate != null ? styleRate : svcRate);
+
+  // Auto-sync quoted_amount when service/style changes
+  React.useEffect(() => {
+    if (effectiveRate != null && effectiveRate !== form.quoted_amount) {
+      setForm((f) => ({ ...f, quoted_amount: effectiveRate }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.service, form.style, myStudio]);
+
   const create = useMutation({
     mutationFn: async () => api.post("/projects/walk-in", form),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["projects"] });
       toast.success("Walk-in intake created");
       setOpen(false);
-      setForm({ artist_name: "", artist_email: "", artist_phone: "", title: "", genre: "", service: "recording", quoted_amount: 15000, amount_paid: 0, notes: "" });
+      setForm(initial);
     },
     onError: (e) => toast.error(e.response?.data?.detail || "Failed"),
   });
@@ -132,26 +153,41 @@ function WalkinButton({ studioId }) {
               <button data-testid="walkin-close" onClick={() => setOpen(false)} className="w-8 h-8 rounded hover:bg-white/10 flex items-center justify-center"><X size={16} /></button>
             </div>
             <div className="p-6 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <Field label="Artist name *"><input data-testid="walkin-name" required value={form.artist_name} onChange={(e) => setForm({ ...form, artist_name: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
-                <Field label="Phone"><input data-testid="walkin-phone" value={form.artist_phone} onChange={(e) => setForm({ ...form, artist_phone: e.target.value })} placeholder="+91…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
+                <Field label="Phone"><input data-testid="walkin-phone" value={form.artist_phone} onChange={(e) => setForm({ ...form, artist_phone: e.target.value })} placeholder="+91…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none font-mono-jb" /></Field>
                 <Field label="Email (optional)"><input data-testid="walkin-email" type="email" value={form.artist_email} onChange={(e) => setForm({ ...form, artist_email: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
-                <Field label="Session date"><input data-testid="walkin-date" type="date" value={form.session_date || ""} onChange={(e) => setForm({ ...form, session_date: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
               </div>
               <Field label="Project title *"><input data-testid="walkin-title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Rahul — Single track" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Genre"><input data-testid="walkin-genre" value={form.genre} onChange={(e) => setForm({ ...form, genre: e.target.value })} placeholder="Hip-Hop, Folk…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
-                <Field label="Service"><select data-testid="walkin-service" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none">
-                  <option value="recording">Recording</option>
-                  <option value="mix-master">Mixing + Mastering</option>
-                  <option value="music">Music</option>
-                  <option value="bundle-full">Full Bundle (Rec + M+M + Music)</option>
-                  <option value="lyrics">Lyrics</option>
-                  <option value="composition">Composition</option>
-                  <option value="film-production">Film Production</option>
-                  <option value="music-video">Music Videos</option>
-                  <option value="podcast">Podcast</option>
-                </select></Field>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <Field label="Service">
+                  <select data-testid="walkin-service" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value, style: STYLE_SERVICES.has(e.target.value) ? form.style : "" })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none">
+                    <option value="recording">Recording</option>
+                    <option value="mix-master">Mixing + Mastering</option>
+                    <option value="music">Music</option>
+                    <option value="bundle-full">Full Bundle (Rec + M+M + Music)</option>
+                    <option value="lyrics">Lyrics</option>
+                    <option value="composition">Composition</option>
+                    <option value="film-production">Film Production</option>
+                    <option value="music-video">Music Videos</option>
+                    <option value="podcast">Podcast</option>
+                  </select>
+                </Field>
+                {STYLE_SERVICES.has(form.service) && (
+                  <Field label="Style *">
+                    <select data-testid="walkin-style" required value={form.style} onChange={(e) => setForm({ ...form, style: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none">
+                      <option value="">Choose style…</option>
+                      {STYLE_GROUPS.map((g) => (
+                        <optgroup key={g.group} label={g.group}>
+                          {g.styles.map((s) => {
+                            const r = myStudio?.style_rates?.[s];
+                            return <option key={s} value={s}>{s}{r != null ? ` — ₹${r.toLocaleString()}` : ""}</option>;
+                          })}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </Field>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Total quote (INR)"><input data-testid="walkin-quote" type="number" min={0} step={500} value={form.quoted_amount} onChange={(e) => setForm({ ...form, quoted_amount: Number(e.target.value) })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm font-mono-jb focus:border-[#E11D48] focus:outline-none" /></Field>
