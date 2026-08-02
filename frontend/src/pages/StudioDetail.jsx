@@ -67,9 +67,7 @@ export default function StudioDetail() {
               <div className="grid sm:grid-cols-2 gap-3">
                 {[
                   { id: "recording", name: "Recording", desc: "Live tracking, vocals, instruments" },
-                  { id: "mixing", name: "Mixing", desc: "Analog & hybrid mixing" },
-                  { id: "mastering", name: "Mastering", desc: "Streaming-ready loudness" },
-                  { id: "full-production", name: "Full Production", desc: "End-to-end from beats to master" },
+                  { id: "mix-master", name: "Mixing + Mastering", desc: "Analog + hybrid mix and streaming-ready master" },
                   { id: "lyrics", name: "Lyrics", desc: "Original songwriting in your voice" },
                   { id: "composition", name: "Composition", desc: "Melody, chords & full arrangement" },
                   { id: "film-production", name: "Film Production", desc: "Script, shoot & final cut" },

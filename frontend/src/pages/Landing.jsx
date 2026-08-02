@@ -38,9 +38,7 @@ export default function Landing() {
 
   const services = [
     { icon: MicrophoneStage, name: "Recording", desc: "Full band or vocal tracking in our live rooms." },
-    { icon: SlidersHorizontal, name: "Mixing", desc: "Analog & hybrid mixing to radio-ready standard." },
-    { icon: WaveSquare, name: "Mastering", desc: "Loudness, translation, streaming-ready masters." },
-    { icon: MusicNotes, name: "Production", desc: "End-to-end production, beats, arrangement." },
+    { icon: SlidersHorizontal, name: "Mixing + Mastering", desc: "Analog & hybrid mixing plus streaming-ready masters, delivered together." },
     { icon: PenNib, name: "Lyrics", desc: "Original lyrics crafted around your melody and story." },
     { icon: PianoKeys, name: "Composition", desc: "Custom melodies, chord progressions and full song composition." },
     { icon: FilmSlate, name: "Film Production", desc: "Short films, ads, promo reels — script to final cut." },

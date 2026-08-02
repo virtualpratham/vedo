@@ -143,9 +143,7 @@ function WalkinButton({ studioId }) {
                 <Field label="Genre"><input data-testid="walkin-genre" value={form.genre} onChange={(e) => setForm({ ...form, genre: e.target.value })} placeholder="Hip-Hop, Folk…" className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none" /></Field>
                 <Field label="Service"><select data-testid="walkin-service" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none">
                   <option value="recording">Recording</option>
-                  <option value="mixing">Mixing</option>
-                  <option value="mastering">Mastering</option>
-                  <option value="full-production">Full Production</option>
+                  <option value="mix-master">Mixing + Mastering</option>
                   <option value="lyrics">Lyrics</option>
                   <option value="composition">Composition</option>
                   <option value="film-production">Film Production</option>

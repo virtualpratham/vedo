@@ -10,9 +10,7 @@ import { Calendar } from "../components/ui/calendar";
 
 const SERVICES = [
   { id: "recording", label: "Recording" },
-  { id: "mixing", label: "Mixing" },
-  { id: "mastering", label: "Mastering" },
-  { id: "full-production", label: "Full Production" },
+  { id: "mix-master", label: "Mixing + Mastering" },
   { id: "lyrics", label: "Lyrics" },
   { id: "composition", label: "Composition" },
   { id: "film-production", label: "Film Production" },
