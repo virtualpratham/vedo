@@ -7,10 +7,12 @@ import { toast } from "sonner";
 import { ArrowLeft, MusicNotes, Clock, Calendar as CalendarIcon } from "@phosphor-icons/react";
 import { Popover, PopoverTrigger, PopoverContent } from "../components/ui/popover";
 import { Calendar } from "../components/ui/calendar";
+import { STYLE_GROUPS, STYLE_SERVICES } from "../lib/styles";
 
 const SERVICES = [
   { id: "recording", label: "Recording" },
   { id: "mix-master", label: "Mixing + Mastering" },
+  { id: "music", label: "Music" },
   { id: "lyrics", label: "Lyrics" },
   { id: "composition", label: "Composition" },
   { id: "film-production", label: "Film Production" },
@@ -30,6 +32,7 @@ export default function Apply() {
     notes: "", reference_url: "", quoted_amount: 0,
     slot_id: params.get("slot_id") || "",
     artist_phone: "",
+    style: "",
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -69,6 +72,7 @@ export default function Apply() {
     e.preventDefault();
     if (!form.title || !form.studio_id) { toast.error("Fill title & studio"); return; }
     if (!form.artist_phone.trim()) { toast.error("Please add your mobile number"); return; }
+    if (STYLE_SERVICES.has(form.service) && !form.style) { toast.error("Please pick a style"); return; }
     if (!form.quoted_amount) { toast.error("Pick a service & studio to get a price"); return; }
     setSubmitting(true);
     try {
@@ -148,7 +152,7 @@ export default function Apply() {
                 const rate = form.studio_id ? rateFor(s.id) : minRateFor(s.id);
                 return (
                   <button key={s.id} type="button" data-testid={`service-${s.id}`}
-                    onClick={() => setForm({ ...form, service: s.id, quoted_amount: rateFor(s.id) ?? form.quoted_amount })}
+                    onClick={() => setForm({ ...form, service: s.id, quoted_amount: rateFor(s.id) ?? form.quoted_amount, style: STYLE_SERVICES.has(s.id) ? form.style : "" })}
                     className={`p-4 rounded-md border text-left transition-all ${form.service === s.id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
                     <MusicNotes size={20} className="text-[#E11D48] mb-2" />
                     <div className="font-semibold text-sm">{s.label}</div>
@@ -161,6 +165,28 @@ export default function Apply() {
             </div>
             {!form.studio_id && <p className="text-[11px] text-zinc-500 mt-2">Prices are the lowest across our studios. Pick a studio below to see its exact rate.</p>}
           </Field>
+
+          {STYLE_SERVICES.has(form.service) && (
+            <Field label="Style">
+              <select
+                data-testid="input-style"
+                required
+                value={form.style}
+                onChange={(e) => update("style", e.target.value)}
+                className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none appearance-none"
+              >
+                <option value="">Choose your style…</option>
+                {STYLE_GROUPS.map((g) => (
+                  <optgroup key={g.group} label={g.group}>
+                    {g.styles.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <p className="text-[11px] text-zinc-500 mt-1.5">Pick the closest match — the studio uses this to plan the session and rhythm.</p>
+            </Field>
+          )}
           <Field label="Studio">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               {studios.map((st) => (

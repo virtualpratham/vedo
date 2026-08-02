@@ -127,7 +127,7 @@ class UserOut(BaseModel):
 class ProjectCreate(BaseModel):
     title: str
     genre: str
-    service: str  # recording, mix-master, lyrics, composition, film-production, music-video, podcast
+    service: str  # recording, mix-master, music, lyrics, composition, film-production, music-video, podcast
     studio_id: str
     session_date: Optional[str] = None
     notes: Optional[str] = None
@@ -135,6 +135,7 @@ class ProjectCreate(BaseModel):
     quoted_amount: int  # in INR (rupees)
     slot_id: Optional[str] = None  # optional: book a specific pre-published slot
     artist_phone: Optional[str] = ""
+    style: Optional[str] = ""  # e.g. "Bhojpuri Regular Songs", "Acoustic Songs" — only for recording/mix-master/music
 
 class WalkinCreate(BaseModel):
     title: str
@@ -269,10 +270,11 @@ DEFAULT_STUDIOS = [
 
 # Service catalogue — the owner controls per-studio pricing. These are the fallback rates used
 # when a studio has no override set for a given service.
-SERVICE_IDS = ["recording", "mix-master", "lyrics", "composition", "film-production", "music-video", "podcast"]
+SERVICE_IDS = ["recording", "mix-master", "music", "lyrics", "composition", "film-production", "music-video", "podcast"]
 DEFAULT_SERVICE_RATES = {
     "recording": 15000,
     "mix-master": 25000,
+    "music": 30000,
     "lyrics": 5000,
     "composition": 12000,
     "film-production": 75000,
@@ -507,6 +509,7 @@ async def create_project(body: ProjectCreate, user=Depends(get_current_user)):
         "artist_name": user["name"],
         "artist_email": user["email"],
         "artist_phone": (body.artist_phone or "").strip(),
+        "style": (body.style or "").strip(),
         "title": body.title,
         "genre": body.genre,
         "service": body.service,

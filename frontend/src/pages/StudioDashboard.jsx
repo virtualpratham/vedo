@@ -144,6 +144,7 @@ function WalkinButton({ studioId }) {
                 <Field label="Service"><select data-testid="walkin-service" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })} className="w-full bg-[#05050A] border border-white/10 rounded-md px-3 py-2.5 text-sm focus:border-[#E11D48] focus:outline-none">
                   <option value="recording">Recording</option>
                   <option value="mix-master">Mixing + Mastering</option>
+                  <option value="music">Music</option>
                   <option value="lyrics">Lyrics</option>
                   <option value="composition">Composition</option>
                   <option value="film-production">Film Production</option>

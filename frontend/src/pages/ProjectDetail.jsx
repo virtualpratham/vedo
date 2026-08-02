@@ -59,6 +59,11 @@ export default function ProjectDetail() {
             <span className="text-xs text-zinc-500 font-mono-jb uppercase">{p.service}</span>
           </div>
           <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tighter">{p.title}</h1>
+          {p.style && (
+            <div className="mt-2 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-[#E11D48]/15 text-[#F43F5E]" data-testid="proj-style">
+              Style · {p.style}
+            </div>
+          )}
           <div className="text-zinc-500 mt-2 flex flex-wrap gap-x-3 gap-y-1 items-center text-sm">
             <span>{p.artist_name}</span>
             <span className="text-zinc-700">·</span>
