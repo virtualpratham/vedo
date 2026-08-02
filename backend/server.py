@@ -283,21 +283,54 @@ DEFAULT_SERVICE_RATES = {
     "podcast": 8000,
 }
 
+# Style catalogue — grouped by language. Each style has its own base rate the
+# owner can override per studio via studios.style_rates. When an artist picks a
+# style on the Apply form, the style rate overrides the plain service rate.
+STYLE_GROUPS_BE = {
+    "Bhojpuri": ["Desi Live Rhythms", "Desi Live Rhythms + Pop Sequence", "Bhojpuri Regular Songs", "Bhojpuri Western Songs", "Bhojpuri Sad Songs"],
+    "Magahi": ["Magahi Rhythms", "Magahi Western Rhythms + Pop Sequence"],
+    "Hindi": ["Acoustic Songs", "Pop Songs", "Hip-hop Songs", "All Type Western Fusion Songs"],
+    "Devotional": ["Bhakti Song"],
+}
+ALL_STYLES = [s for group in STYLE_GROUPS_BE.values() for s in group]
+DEFAULT_STYLE_RATES = {
+    "Desi Live Rhythms": 18000,
+    "Desi Live Rhythms + Pop Sequence": 22000,
+    "Bhojpuri Regular Songs": 20000,
+    "Bhojpuri Western Songs": 25000,
+    "Bhojpuri Sad Songs": 22000,
+    "Magahi Rhythms": 18000,
+    "Magahi Western Rhythms + Pop Sequence": 22000,
+    "Acoustic Songs": 20000,
+    "Pop Songs": 25000,
+    "Hip-hop Songs": 28000,
+    "All Type Western Fusion Songs": 30000,
+    "Bhakti Song": 15000,
+}
+
 def with_default_rates(studio: dict) -> dict:
     rates = dict(DEFAULT_SERVICE_RATES)
     rates.update(studio.get("service_rates") or {})
     # keep only known services
     studio["service_rates"] = {k: int(rates.get(k, DEFAULT_SERVICE_RATES[k])) for k in SERVICE_IDS}
+    # merge style rates too
+    style_rates = dict(DEFAULT_STYLE_RATES)
+    style_rates.update(studio.get("style_rates") or {})
+    studio["style_rates"] = {k: int(style_rates.get(k, DEFAULT_STYLE_RATES[k])) for k in ALL_STYLES}
     return studio
 
 async def seed_studios():
     for s in DEFAULT_STUDIOS:
-        payload = {**s, "service_rates": DEFAULT_SERVICE_RATES}
+        payload = {**s, "service_rates": DEFAULT_SERVICE_RATES, "style_rates": DEFAULT_STYLE_RATES}
         await db.studios.update_one({"studio_id": s["studio_id"]}, {"$setOnInsert": payload}, upsert=True)
-        # ensure existing docs also have service_rates
+        # ensure existing docs also have service_rates & style_rates
         await db.studios.update_one(
             {"studio_id": s["studio_id"], "service_rates": {"$exists": False}},
             {"$set": {"service_rates": DEFAULT_SERVICE_RATES}}
+        )
+        await db.studios.update_one(
+            {"studio_id": s["studio_id"], "style_rates": {"$exists": False}},
+            {"$set": {"style_rates": DEFAULT_STYLE_RATES}}
         )
 
 @api_router.get("/studios")
@@ -317,6 +350,7 @@ async def create_studio(body: StudioIn, user=Depends(require_role("owner"))):
     s = body.model_dump()
     s["studio_id"] = f"studio-{uuid.uuid4().hex[:6]}"
     s["service_rates"] = dict(DEFAULT_SERVICE_RATES)
+    s["style_rates"] = dict(DEFAULT_STYLE_RATES)
     await db.studios.insert_one(s)
     s.pop("_id", None)
     return s
@@ -340,6 +374,22 @@ async def update_studio(studio_id: str, body: dict, user=Depends(require_role("o
                 except (TypeError, ValueError):
                     raise HTTPException(400, f"Invalid rate for {k}")
         fields["service_rates"] = merged
+    if "style_rates" in body and isinstance(body["style_rates"], dict):
+        current = await db.studios.find_one({"studio_id": studio_id}, {"_id": 0, "style_rates": 1})
+        if not current:
+            raise HTTPException(404, "Studio not found")
+        merged = dict(DEFAULT_STYLE_RATES)
+        merged.update(current.get("style_rates") or {})
+        for k, v in body["style_rates"].items():
+            if k in ALL_STYLES:
+                try:
+                    n = int(v)
+                    if n < 0:
+                        raise ValueError()
+                    merged[k] = n
+                except (TypeError, ValueError):
+                    raise HTTPException(400, f"Invalid rate for {k}")
+        fields["style_rates"] = merged
     if not fields:
         raise HTTPException(400, "Nothing to update")
     res = await db.studios.update_one({"studio_id": studio_id}, {"$set": fields})

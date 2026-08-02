@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
-import { Plus, X, CaretDown, CaretUp, PencilSimple, CurrencyInr } from "@phosphor-icons/react";
+import { Plus, X, CaretDown, CaretUp, PencilSimple, CurrencyInr, MusicNotes } from "@phosphor-icons/react";
 import SlotManager from "../../components/SlotManager";
 import ConfirmDelete from "../../components/ConfirmDelete";
+import { STYLE_GROUPS } from "../../lib/styles";
 
 const SERVICE_CATALOG = [
   { id: "recording", label: "Recording" },
@@ -23,6 +24,7 @@ export default function AdminStudios() {
   const [showForm, setShowForm] = useState(false);
   const [expanded, setExpanded] = useState({});
   const [rateExpanded, setRateExpanded] = useState({});
+  const [styleExpanded, setStyleExpanded] = useState({});
   const [editing, setEditing] = useState(null); // studio_id being edited
   const [form, setForm] = useState({ name: "", location: "", description: "", image_url: "", md_name: "", md_phone: "" });
   const [editForm, setEditForm] = useState({ name: "", location: "", description: "", image_url: "", md_name: "", md_phone: "" });
@@ -53,6 +55,7 @@ export default function AdminStudios() {
 
   const toggle = (id) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
   const toggleRates = (id) => setRateExpanded((e) => ({ ...e, [id]: !e[id] }));
+  const toggleStyles = (id) => setStyleExpanded((e) => ({ ...e, [id]: !e[id] }));
   const startEdit = (s) => { setEditing(s.studio_id); setEditForm({ name: s.name, location: s.location, description: s.description || "", image_url: s.image_url || "" }); };
 
   return (
@@ -104,6 +107,9 @@ export default function AdminStudios() {
                 <button data-testid={`toggle-rates-${s.studio_id}`} onClick={() => toggleRates(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
                   <CurrencyInr size={12} weight="bold" /> {rateExpanded[s.studio_id] ? "Hide rates" : "Rates"}
                 </button>
+                <button data-testid={`toggle-styles-${s.studio_id}`} onClick={() => toggleStyles(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
+                  <MusicNotes size={12} weight="bold" /> {styleExpanded[s.studio_id] ? "Hide styles" : "Style rates"}
+                </button>
                 <ConfirmDelete testId={`del-studio-${s.studio_id}`} onConfirm={() => remove.mutate(s.studio_id)} />
                 <button data-testid={`toggle-slots-${s.studio_id}`} onClick={() => toggle(s.studio_id)} className="text-xs bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 rounded flex items-center gap-1.5 whitespace-nowrap">
                   {expanded[s.studio_id] ? <CaretUp size={12} /> : <CaretDown size={12} />}
@@ -130,6 +136,9 @@ export default function AdminStudios() {
             )}
             {rateExpanded[s.studio_id] && (
               <RateEditor studio={s} onSave={(rates) => update.mutate({ studio_id: s.studio_id, service_rates: rates })} saving={update.isPending} />
+            )}
+            {styleExpanded[s.studio_id] && (
+              <StyleRateEditor studio={s} onSave={(rates) => update.mutate({ studio_id: s.studio_id, style_rates: rates })} saving={update.isPending} />
             )}
             {expanded[s.studio_id] && (
               <div className="border-t border-white/10 p-5 bg-[#05050A]">
@@ -186,6 +195,67 @@ function RateEditor({ studio, onSave, saving }) {
           className="bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2 rounded text-xs font-semibold disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save rates"}
+        </button>
+        {dirty && <button onClick={() => setRates(initial)} className="text-zinc-500 hover:text-white px-3 py-2 text-xs">Reset</button>}
+      </div>
+    </div>
+  );
+}
+
+function StyleRateEditor({ studio, onSave, saving }) {
+  const initial = STYLE_GROUPS.reduce((acc, g) => {
+    g.styles.forEach((s) => { acc[s] = studio?.style_rates?.[s] ?? 0; });
+    return acc;
+  }, {});
+  const [rates, setRates] = useState(initial);
+  const dirty = Object.keys(initial).some((k) => Number(rates[k]) !== Number(initial[k]));
+
+  return (
+    <div className="border-t border-white/10 p-5 bg-[#05050A]">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <div className="text-xs font-bold uppercase tracking-widest text-[#E11D48] mb-1">Style rates for {studio.name}</div>
+          <p className="text-xs text-zinc-500">These prices override the plain service rate when an artist picks Recording, Mixing+Mastering, Music or Full Bundle with a style.</p>
+        </div>
+      </div>
+      <div className="space-y-5">
+        {STYLE_GROUPS.map((g) => (
+          <div key={g.group}>
+            <div className="text-[10px] font-bold tracking-[0.3em] uppercase text-zinc-400 mb-2">{g.group}</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {g.styles.map((s) => (
+                <div key={s} className="border border-white/10 rounded-md bg-[#0F0F14] p-3">
+                  <div className="text-[10px] font-medium text-zinc-400 mb-1 truncate" title={s}>{s}</div>
+                  <div className="flex items-center gap-1">
+                    <span className="font-mono-jb text-zinc-500 text-sm">₹</span>
+                    <input
+                      data-testid={`style-rate-${studio.studio_id}-${s.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={rates[s]}
+                      onChange={(e) => setRates({ ...rates, [s]: e.target.value === "" ? "" : Number(e.target.value) })}
+                      className="w-full bg-transparent border-0 focus:ring-0 focus:outline-none font-mono-jb text-white text-base"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2 mt-5">
+        <button
+          data-testid={`save-style-rates-${studio.studio_id}`}
+          disabled={!dirty || saving}
+          onClick={() => {
+            const payload = {};
+            Object.keys(initial).forEach((k) => { payload[k] = Number(rates[k]) || 0; });
+            onSave(payload);
+          }}
+          className="bg-[#E11D48] hover:bg-[#F43F5E] px-5 py-2 rounded text-xs font-semibold disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save style rates"}
         </button>
         {dirty && <button onClick={() => setRates(initial)} className="text-zinc-500 hover:text-white px-3 py-2 text-xs">Reset</button>}
       </div>

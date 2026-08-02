@@ -43,20 +43,24 @@ export default function Apply() {
 
   const selectedStudio = studios.find((s) => s.studio_id === form.studio_id);
   const rateFor = (svc) => selectedStudio?.service_rates?.[svc] ?? null;
+  const styleRateFor = (style) => selectedStudio?.style_rates?.[style] ?? null;
   // "from" price when no studio picked yet: min across all studios (fallback = 0 while loading)
   const minRateFor = (svc) => {
     const arr = studios.map((s) => s.service_rates?.[svc]).filter((n) => typeof n === "number");
     return arr.length ? Math.min(...arr) : null;
   };
 
-  // Keep quoted_amount in sync with selected studio + service
+  // Keep quoted_amount in sync with selected studio + service + style.
+  // Style rate wins over service rate whenever a style is chosen (Recording, Mix+Master, Music, Full Bundle).
   useEffect(() => {
-    const rate = rateFor(form.service);
-    if (rate != null && rate !== form.quoted_amount) {
-      setForm((f) => ({ ...f, quoted_amount: rate }));
+    const styleRate = form.style ? styleRateFor(form.style) : null;
+    const svcRate = rateFor(form.service);
+    const nextRate = styleRate != null ? styleRate : svcRate;
+    if (nextRate != null && nextRate !== form.quoted_amount) {
+      setForm((f) => ({ ...f, quoted_amount: nextRate }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.studio_id, form.service, studios]);
+  }, [form.studio_id, form.service, form.style, studios]);
 
   // If a slot is pre-selected, fetch it to display a summary
   const slotSummary = params.get("slot_id") ? {
@@ -159,13 +163,20 @@ export default function Apply() {
                 <option value="">Choose your style…</option>
                 {STYLE_GROUPS.map((g) => (
                   <optgroup key={g.group} label={g.group}>
-                    {g.styles.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
+                    {g.styles.map((s) => {
+                      const r = form.studio_id ? styleRateFor(s) : null;
+                      return (
+                        <option key={s} value={s}>
+                          {s}{r != null ? ` — ₹${r.toLocaleString()}` : ""}
+                        </option>
+                      );
+                    })}
                   </optgroup>
                 ))}
               </select>
-              <p className="text-[11px] text-zinc-500 mt-1.5">Pick the closest match — the studio uses this to plan the session and rhythm.</p>
+              <p className="text-[11px] text-zinc-500 mt-1.5">
+                {form.studio_id ? "Rate is picked from the studio's per-style pricing." : "Pick a studio below to see the exact style rate."}
+              </p>
             </Field>
           )}
 
