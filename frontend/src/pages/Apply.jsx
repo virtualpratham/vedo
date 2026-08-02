@@ -140,32 +140,7 @@ export default function Apply() {
               className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none font-mono-jb"
             />
           </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Genre">
-              <input data-testid="input-genre" value={form.genre} onChange={(e) => update("genre", e.target.value)} placeholder="Hip-Hop, Rock, Pop…" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 focus:border-[#E11D48] focus:outline-none" />
-            </Field>
-            <Field label="Session date (optional)">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button data-testid="input-date" type="button" className="w-full bg-[#0F0F14] border border-white/10 rounded-md px-4 py-3 text-left focus:border-[#E11D48] focus:outline-none flex items-center gap-2 hover:border-white/30 transition-colors">
-                    <CalendarIcon size={16} className="text-zinc-500" />
-                    <span className={form.session_date ? "text-white" : "text-zinc-500"}>
-                      {form.session_date ? new Date(form.session_date + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "Pick a date"}
-                    </span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0 bg-[#0F0F14] border-white/10" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={form.session_date ? new Date(form.session_date + "T00:00") : undefined}
-                    onSelect={(d) => update("session_date", d ? d.toISOString().slice(0, 10) : "")}
-                    disabled={(d) => d < new Date(new Date().setHours(0,0,0,0))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </Field>
-          </div>
+          <div className="grid grid-cols-2 gap-4 hidden">{/* Genre + Session date removed */}</div>
           <Field label="Studio">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               {studios.map((st) => (
