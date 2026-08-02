@@ -13,6 +13,7 @@ const SERVICES = [
   { id: "recording", label: "Recording" },
   { id: "mix-master", label: "Mixing + Mastering" },
   { id: "music", label: "Music" },
+  { id: "bundle-full", label: "Full Bundle" },
   { id: "lyrics", label: "Lyrics" },
   { id: "composition", label: "Composition" },
   { id: "film-production", label: "Film Production" },
@@ -146,26 +147,6 @@ export default function Apply() {
               </Popover>
             </Field>
           </div>
-          <Field label="Service">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              {SERVICES.map((s) => {
-                const rate = form.studio_id ? rateFor(s.id) : minRateFor(s.id);
-                return (
-                  <button key={s.id} type="button" data-testid={`service-${s.id}`}
-                    onClick={() => setForm({ ...form, service: s.id, quoted_amount: rateFor(s.id) ?? form.quoted_amount, style: STYLE_SERVICES.has(s.id) ? form.style : "" })}
-                    className={`p-4 rounded-md border text-left transition-all ${form.service === s.id ? "border-[#E11D48] bg-[#E11D48]/10" : "border-white/10 hover:border-white/30"}`}>
-                    <MusicNotes size={20} className="text-[#E11D48] mb-2" />
-                    <div className="font-semibold text-sm">{s.label}</div>
-                    <div className="text-xs text-zinc-500 mt-1">
-                      {rate != null ? (form.studio_id ? `₹${rate.toLocaleString()}` : `from ₹${rate.toLocaleString()}`) : "—"}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            {!form.studio_id && <p className="text-[11px] text-zinc-500 mt-2">Prices are the lowest across our studios. Pick a studio below to see its exact rate.</p>}
-          </Field>
-
           {STYLE_SERVICES.has(form.service) && (
             <Field label="Style">
               <select
@@ -187,6 +168,33 @@ export default function Apply() {
               <p className="text-[11px] text-zinc-500 mt-1.5">Pick the closest match — the studio uses this to plan the session and rhythm.</p>
             </Field>
           )}
+
+          <Field label="Service">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {SERVICES.map((s) => {
+                const rate = form.studio_id ? rateFor(s.id) : minRateFor(s.id);
+                const isBundle = s.id === "bundle-full";
+                return (
+                  <button key={s.id} type="button" data-testid={`service-${s.id}`}
+                    onClick={() => setForm({ ...form, service: s.id, quoted_amount: rateFor(s.id) ?? form.quoted_amount, style: STYLE_SERVICES.has(s.id) ? form.style : "" })}
+                    className={`p-4 rounded-md border text-left transition-all relative ${form.service === s.id ? "border-[#E11D48] bg-[#E11D48]/10" : isBundle ? "border-[#E11D48]/40 bg-[#E11D48]/5 hover:border-[#E11D48]" : "border-white/10 hover:border-white/30"}`}>
+                    {isBundle && (
+                      <span className="absolute top-1.5 right-1.5 text-[8px] font-bold tracking-widest px-1.5 py-0.5 rounded bg-[#E11D48] text-white uppercase">Best value</span>
+                    )}
+                    <MusicNotes size={20} className="text-[#E11D48] mb-2" />
+                    <div className="font-semibold text-sm">{s.label}</div>
+                    {isBundle && (
+                      <div className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Recording + Mix+Master + Music</div>
+                    )}
+                    <div className="text-xs text-zinc-500 mt-1">
+                      {rate != null ? (form.studio_id ? `₹${rate.toLocaleString()}` : `from ₹${rate.toLocaleString()}`) : "—"}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {!form.studio_id && <p className="text-[11px] text-zinc-500 mt-2">Prices are the lowest across our studios. Pick a studio below to see its exact rate.</p>}
+          </Field>
           <Field label="Studio">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               {studios.map((st) => (

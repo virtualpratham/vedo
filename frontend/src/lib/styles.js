@@ -35,7 +35,7 @@ export const STYLE_GROUPS = [
 ];
 
 // Services where a style picker makes sense.
-export const STYLE_SERVICES = new Set(["recording", "mix-master", "music"]);
+export const STYLE_SERVICES = new Set(["recording", "mix-master", "music", "bundle-full"]);
 
 // Flat list for quick lookup / validation
 export const ALL_STYLES = STYLE_GROUPS.flatMap((g) => g.styles);

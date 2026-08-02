@@ -145,6 +145,7 @@ function WalkinButton({ studioId }) {
                   <option value="recording">Recording</option>
                   <option value="mix-master">Mixing + Mastering</option>
                   <option value="music">Music</option>
+                  <option value="bundle-full">Full Bundle (Rec + M+M + Music)</option>
                   <option value="lyrics">Lyrics</option>
                   <option value="composition">Composition</option>
                   <option value="film-production">Film Production</option>

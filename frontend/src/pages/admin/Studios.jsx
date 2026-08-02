@@ -10,6 +10,7 @@ const SERVICE_CATALOG = [
   { id: "recording", label: "Recording" },
   { id: "mix-master", label: "Mixing + Mastering" },
   { id: "music", label: "Music" },
+  { id: "bundle-full", label: "Full Bundle (Rec + Mix+Master + Music)" },
   { id: "lyrics", label: "Lyrics" },
   { id: "composition", label: "Composition" },
   { id: "film-production", label: "Film Production" },
