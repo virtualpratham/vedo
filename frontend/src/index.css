@@ -125,8 +125,11 @@ html[data-theme="light"] audio::-webkit-media-controls-panel { background: #F4F4
 
 /* ----- Hero section: keep text light in BOTH themes because it sits on a dark image ----- */
 .hero-dark { background: #05050A; }
-.hero-dark h1, .hero-dark p, .hero-dark a, .hero-dark span, .hero-dark .text-white { color: #FFFFFF; }
+.hero-dark h1, .hero-dark h2, .hero-dark h3, .hero-dark p, .hero-dark a, .hero-dark span, .hero-dark .text-white { color: #FFFFFF; }
 html[data-theme="light"] .hero-dark { background: #05050A !important; }
+html[data-theme="light"] .hero-dark h1,
+html[data-theme="light"] .hero-dark h2,
+html[data-theme="light"] .hero-dark h3 { color: #FFFFFF !important; }
 html[data-theme="light"] .hero-dark .text-white { color: #FFFFFF !important; }
 html[data-theme="light"] .hero-dark .text-zinc-300 { color: rgba(255,255,255,0.85) !important; }
 html[data-theme="light"] .hero-dark .text-zinc-400 { color: rgba(255,255,255,0.75) !important; }
