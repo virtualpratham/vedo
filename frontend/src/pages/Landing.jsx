@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Marquee from "react-fast-marquee";
-import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys, InstagramLogo, YoutubeLogo, SpotifyLogo, LinkSimple, FilmSlate, VideoCamera, Microphone } from "@phosphor-icons/react";
+import { MicrophoneStage, WaveSquare, Headphones, ArrowRight, Play, MusicNotes, SlidersHorizontal, GoogleLogo, PaperPlaneTilt, CurrencyInr, Users, CheckCircle, PenNib, PianoKeys, InstagramLogo, YoutubeLogo, SpotifyLogo, LinkSimple, FilmSlate, VideoCamera, Microphone, MapPin, Phone } from "@phosphor-icons/react";
 import { useAuth } from "../lib/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -309,28 +309,47 @@ export default function Landing() {
       </section>
 
       <footer className="border-t border-white/5 py-10">
-        <div className="max-w-[1400px] mx-auto px-6 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-600">
-          <div className="flex flex-col gap-1 items-center md:items-start">
-            <div className="font-display tracking-tight">© {new Date().getFullYear()} Vedo Industries Pvt Ltd · All rights reserved</div>
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-12 grid grid-cols-1 md:grid-cols-2 gap-8 text-xs text-zinc-600">
+          <div className="flex flex-col gap-3 items-center md:items-start text-center md:text-left">
+            <div className="font-display tracking-tight text-zinc-500">© {new Date().getFullYear()} Vedo Industries Pvt Ltd · All rights reserved</div>
             <div data-testid="credit-line" className="text-[11px] tracking-wide text-zinc-500">
               Designed & developed by <span className="text-white font-semibold">Pratham Sharma</span>
             </div>
+            <div className="flex items-center gap-5 mt-2">
+              <a
+                data-testid="footer-instagram"
+                href="https://www.instagram.com/vedoindustries?utm_source=qr"
+                target="_blank"
+                rel="noreferrer noopener"
+                className="flex items-center gap-2 text-zinc-500 hover:text-[#E11D48] transition-colors group"
+              >
+                <span className="w-8 h-8 rounded-full border border-white/10 group-hover:border-[#E11D48] flex items-center justify-center">
+                  <InstagramLogo weight="bold" size={14} />
+                </span>
+                <span className="font-mono-jb">@vedoindustries</span>
+              </a>
+              <div className="flex items-center gap-2 text-zinc-500"><Headphones weight="bold" size={14} /> Crafted for artists</div>
+            </div>
           </div>
-          <div className="flex items-center gap-5">
+
+          <address
+            data-testid="footer-address"
+            className="not-italic flex flex-col gap-2 items-center md:items-end text-center md:text-right leading-relaxed"
+          >
+            <div className="font-display font-black tracking-tight text-white text-sm">Vedo Industries Pvt Ltd</div>
+            <div className="flex items-start gap-2 text-zinc-400 text-[11px] max-w-xs">
+              <MapPin size={13} weight="fill" className="text-[#E11D48] shrink-0 mt-0.5" />
+              <span>Infront Of Orbit City, Ashapur Rd, Tilamapur, Varanasi, Uttar Pradesh 221007</span>
+            </div>
             <a
-              data-testid="footer-instagram"
-              href="https://www.instagram.com/vedoindustries?utm_source=qr"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="flex items-center gap-2 text-zinc-500 hover:text-[#E11D48] transition-colors group"
+              data-testid="footer-phone"
+              href="tel:+919569199592"
+              className="flex items-center gap-2 text-zinc-300 hover:text-[#E11D48] transition-colors font-mono-jb text-[11px]"
             >
-              <span className="w-8 h-8 rounded-full border border-white/10 group-hover:border-[#E11D48] flex items-center justify-center">
-                <InstagramLogo weight="bold" size={14} />
-              </span>
-              <span className="font-mono-jb">@vedoindustries</span>
+              <Phone size={13} weight="fill" className="text-[#E11D48]" />
+              +91 9569199592
             </a>
-            <div className="flex items-center gap-2"><Headphones weight="bold" size={14} /> Crafted for artists</div>
-          </div>
+          </address>
         </div>
       </footer>
     </div>
